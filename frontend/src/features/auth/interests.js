@@ -1,0 +1,25 @@
+export const interests = [
+  'Anime & Cosplay',
+  'Art',
+  'Business & Finance',
+  'Collectibles',
+  'Education & Career',
+  'Fashion & Beauty',
+  'Food & Drinks',
+  'Games',
+  'Health & Fitness',
+  'Home & Garden',
+  'Internet Culture',
+  'Movies & TV',
+  'Music',
+  'Nature & Outdoors',
+  'News & Politics',
+  'Places & Travel',
+  'Pop Culture',
+  'Science',
+  'Sports',
+  'Technology',
+  'Vehicles',
+]
+
+export const MIN_INTERESTS = 3
