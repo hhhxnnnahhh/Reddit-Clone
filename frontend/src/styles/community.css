@@ -307,3 +307,195 @@
                 box-shadow 0.3s ease,
                 filter 0.3s ease;
 }
+
+.more-menu.visible {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+}
+
+/* ========== MEMBER B: SORTING, PAGINATION & MODERATION UI ========== */
+
+.community-posts-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 4px 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border-color, #e6e7eb);
+}
+
+.mini-sort-menu li.active {
+  font-weight: 700;
+  color: #0079d3;
+}
+
+.community-mod-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mod-badge {
+  background-color: #46d160;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 12px;
+  letter-spacing: 0.5px;
+}
+
+.mod-toggle-btn,
+.mod-tools-btn {
+  background-color: var(--community-action-create-bg, #fff);
+  color: var(--community-action-create-text, #0f1a1c);
+  border: 1px solid var(--community-action-create-border, rgba(0, 0, 0, 0.3));
+  border-radius: 20px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mod-toggle-btn:hover,
+.mod-tools-btn:hover {
+  border-color: var(--community-action-create-hover-border, #0f1a1c);
+}
+
+.mod-toggle-btn.active {
+  background-color: #d93a00;
+  border-color: #d93a00;
+  color: #fff;
+}
+
+.mod-mode-banner {
+  background-color: rgba(217, 58, 0, 0.1);
+  border: 1px solid rgba(217, 58, 0, 0.35);
+  color: var(--community-text, #1c1c1c);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.community-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 24px 0 32px;
+  padding: 12px 0;
+}
+
+.pagination-btn {
+  background-color: var(--community-action-create-bg, #fff);
+  color: var(--community-action-create-text, #0f1a1c);
+  border: 1px solid var(--community-action-create-border, rgba(0, 0, 0, 0.35));
+  border-radius: 20px;
+  padding: 8px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.pagination-btn:hover:not(:disabled) {
+  border-color: #0079d3;
+  color: #0079d3;
+}
+
+.pagination-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pagination-info {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--community-text, #1c1c1c);
+}
+
+/* Moderator Tools Modal */
+.mod-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.mod-modal-card {
+  background: var(--community-more-menu-bg, #fff);
+  color: var(--community-text, #1c1c1c);
+  width: 90%;
+  max-width: 480px;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+
+.mod-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.mod-modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.mod-modal-close {
+  background: none;
+  border: none;
+  font-size: 22px;
+  cursor: pointer;
+  color: inherit;
+}
+
+.mod-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mod-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.mod-form-group label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mod-form-group textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.mod-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}

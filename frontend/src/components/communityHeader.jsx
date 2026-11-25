@@ -2,7 +2,16 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import AddToCustom from "./AddToCustom";
 
-function CommunityHeader({ banner, avatar, name, communityId }) {
+function CommunityHeader({
+  banner,
+  avatar,
+  name,
+  communityId,
+  isModerator = false,
+  modMode = false,
+  onToggleModMode,
+  onOpenModTools,
+}) {
   const [joined, setJoined] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [favorite, setFavorite] = useState(false);
@@ -171,6 +180,28 @@ function CommunityHeader({ banner, avatar, name, communityId }) {
             <li className="more-menu-item" onClick={toggleFavorite}>
               { favorite ? "Remove from favorites" : "Add to favorites"}
             </li>
+            {isModerator && onToggleModMode && (
+              <li
+                className="more-menu-item"
+                onClick={() => {
+                  setShowMenu(false);
+                  onToggleModMode();
+                }}
+              >
+                {modMode ? "Disable Mod Mode" : "Enable Mod Mode"}
+              </li>
+            )}
+            {isModerator && onOpenModTools && (
+              <li
+                className="more-menu-item"
+                onClick={() => {
+                  setShowMenu(false);
+                  onOpenModTools();
+                }}
+              >
+                Mod Tools
+              </li>
+            )}
           </ul>
         </div>
         

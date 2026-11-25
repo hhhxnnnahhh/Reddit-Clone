@@ -628,3 +628,37 @@
 [data-theme="dark"] .post-vote .post-activity-button:active {
   background-color: #444;
 }
+
+/* ========== MEMBER B: MODERATOR POST REMOVAL UI ========== */
+.post-mod-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background-color: rgba(217, 58, 0, 0.12);
+  color: #d93a00;
+  border: 1px solid rgba(217, 58, 0, 0.35);
+  border-radius: 16px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.post-mod-remove-btn:hover {
+  background-color: #d93a00;
+  color: #fff;
+}
+
+.post-mod-remove-btn img {
+  width: 14px;
+  height: 14px;
+}
+
+.post-dots-item-danger {
+  color: #d93a00 !important;
+}
+
+.post-dots-item-danger:hover {
+  background-color: rgba(217, 58, 0, 0.1) !important;
+}

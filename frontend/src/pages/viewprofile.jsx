@@ -7,6 +7,9 @@ import Post from "../components/post";
 import ProfileComment from "../components/ProfileComment";
 import ProfileSidebar from "../components/ProfileSidebar";
 import "../styles/ProfileSidebar.css";
+import "../styles/viewprofile.css";
+import "../styles/ProfileComment.css";
+import "../styles/main-posts.css";
 
 function ViewProfile() {
   const [activeTab, setActiveTab] = useState("overview");
@@ -25,6 +28,10 @@ function ViewProfile() {
   const { username } = useParams();
   const [historyPosts, setHistoryPosts] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [upvotedPosts, setUpvotedPosts] = useState([]);
+  const [downvotedPosts, setDownvotedPosts] = useState([]);
+  const [loadingUpvoted, setLoadingUpvoted] = useState(false);
+  const [loadingDownvoted, setLoadingDownvoted] = useState(false);
 
 
   useEffect(() => {
@@ -336,6 +343,109 @@ const fetchHiddenPosts = async () => {
     }
   };
 
+  // 🔹 Member B: Fetch posts the user upvoted
+  const fetchUpvotedPosts = async () => {
+    if (!user?._id) return;
+    setLoadingUpvoted(true);
+    try {
+      const token = localStorage.getItem("token");
+      const headers = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
+      let res = await fetch(`/api/posts/user/${user._id}/upvoted`, {
+        method: "GET",
+        headers,
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        res = await fetch(`/api/users/upvoted`, {
+          method: "GET",
+          headers,
+          credentials: "include",
+        });
+      }
+
+      if (res.ok) {
+        const posts = await res.json();
+        setUpvotedPosts(Array.isArray(posts) ? posts : posts.posts || []);
+      } else {
+        // Fallback: filter from all posts where userVote === 1
+        const allRes = await fetch("/api/posts", { credentials: "include" });
+        if (allRes.ok) {
+          const allData = await allRes.json();
+          const list = Array.isArray(allData) ? allData : allData.posts || [];
+          setUpvotedPosts(list.filter((p) => p.userVote === 1));
+        } else {
+          setUpvotedPosts([]);
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching upvoted posts:", error);
+      setUpvotedPosts([]);
+    } finally {
+      setLoadingUpvoted(false);
+    }
+  };
+
+  // 🔹 Member B: Fetch posts the user downvoted
+  const fetchDownvotedPosts = async () => {
+    if (!user?._id) return;
+    setLoadingDownvoted(true);
+    try {
+      const token = localStorage.getItem("token");
+      const headers = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
+      let res = await fetch(`/api/posts/user/${user._id}/downvoted`, {
+        method: "GET",
+        headers,
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        res = await fetch(`/api/users/downvoted`, {
+          method: "GET",
+          headers,
+          credentials: "include",
+        });
+      }
+
+      if (res.ok) {
+        const posts = await res.json();
+        setDownvotedPosts(Array.isArray(posts) ? posts : posts.posts || []);
+      } else {
+        // Fallback: filter from all posts where userVote === -1
+        const allRes = await fetch("/api/posts", { credentials: "include" });
+        if (allRes.ok) {
+          const allData = await allRes.json();
+          const list = Array.isArray(allData) ? allData : allData.posts || [];
+          setDownvotedPosts(list.filter((p) => p.userVote === -1));
+        } else {
+          setDownvotedPosts([]);
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching downvoted posts:", error);
+      setDownvotedPosts([]);
+    } finally {
+      setLoadingDownvoted(false);
+    }
+  };
+
+  // Update upvoted/downvoted lists immediately when a user toggles a vote inside those tabs
+  const handleVoteChangeInProfile = (postId, newVoteValue, newScore) => {
+    if (newVoteValue !== 1) {
+      setUpvotedPosts((prev) => prev.filter((p) => p._id !== postId));
+    }
+    if (newVoteValue !== -1) {
+      setDownvotedPosts((prev) => prev.filter((p) => p._id !== postId));
+    }
+    setUserPosts((prev) =>
+      prev.map((p) => (p._id === postId ? { ...p, userVote: newVoteValue, score: newScore } : p))
+    );
+  };
+
   const renderTabContent = () => {
 
     if (activeTab === "posts") {
@@ -561,6 +671,114 @@ const fetchHiddenPosts = async () => {
       );
     }
 
+    // 🔹 Member B: Upvoted tab content
+    if (activeTab === "upvoted") {
+      if (loadingUpvoted) {
+        return (
+          <div className="empty-state">
+            <p className="empty-text">Loading upvoted posts...</p>
+          </div>
+        );
+      }
+
+      if (upvotedPosts.length === 0) {
+        return (
+          <div className="empty-state">
+            <p className="empty-text">
+              {user ? `u/${user.username} hasn't upvoted any posts yet` : "No upvoted posts yet"}
+            </p>
+          </div>
+        );
+      }
+
+      return (
+        <div>
+          {upvotedPosts.map((post) => {
+            const isUserJoined = joinedCommunityIds.includes(post.community?._id);
+            return (
+              <Post
+                key={`upvoted-${post._id}`}
+                postId={post._id}
+                username={post.author?.username || user?.username || "Unknown"}
+                time={post.createdAt}
+                title={post.title}
+                preview={post.mediaUrl}
+                textPreview={post.body}
+                avatar={post.author?.avatarUrl || user?.avatarUrl || "/images/avatar.png"}
+                initialVotes={post.score || 0}
+                initialVote={post.userVote ?? 1}
+                initialComments={post.commentCount || 0}
+                community={post.community?.name || "unknown"}
+                isAllFeed={true}
+                communityAvatarUrl={post.community?.avatar}
+                isJoined={isUserJoined}
+                onToggleJoin={null}
+                viewType="normal"
+                isCommunityPage={false}
+                isSaved={post.isSaved || false}
+                onUnsave={handleUnsavePost}
+                onVoteChange={handleVoteChangeInProfile}
+              />
+            );
+          })}
+        </div>
+      );
+    }
+
+    // 🔹 Member B: Downvoted tab content
+    if (activeTab === "downvoted") {
+      if (loadingDownvoted) {
+        return (
+          <div className="empty-state">
+            <p className="empty-text">Loading downvoted posts...</p>
+          </div>
+        );
+      }
+
+      if (downvotedPosts.length === 0) {
+        return (
+          <div className="empty-state">
+            <p className="empty-text">
+              {user ? `u/${user.username} hasn't downvoted any posts yet` : "No downvoted posts yet"}
+            </p>
+          </div>
+        );
+      }
+
+      return (
+        <div>
+          {downvotedPosts.map((post) => {
+            const isUserJoined = joinedCommunityIds.includes(post.community?._id);
+            return (
+              <Post
+                key={`downvoted-${post._id}`}
+                postId={post._id}
+                username={post.author?.username || user?.username || "Unknown"}
+                time={post.createdAt}
+                title={post.title}
+                preview={post.mediaUrl}
+                textPreview={post.body}
+                avatar={post.author?.avatarUrl || user?.avatarUrl || "/images/avatar.png"}
+                initialVotes={post.score || 0}
+                initialVote={post.userVote ?? -1}
+                initialComments={post.commentCount || 0}
+                community={post.community?.name || "unknown"}
+                isAllFeed={true}
+                communityAvatarUrl={post.community?.avatar}
+                isJoined={isUserJoined}
+                onToggleJoin={null}
+                viewType="normal"
+                isCommunityPage={false}
+                isSaved={post.isSaved || false}
+                onUnsave={handleUnsavePost}
+                onVoteChange={handleVoteChangeInProfile}
+              />
+            );
+          })}
+        </div>
+      );
+    }
+
 
 
     if (activeTab === "overview") {
@@ -757,6 +975,8 @@ const fetchHiddenPosts = async () => {
     else if (tabName === "saved") fetchSavedPosts();
     else if (tabName === "hidden") fetchHiddenPosts();
     else if (tabName === "history") fetchHistoryPosts();
+    else if (tabName === "upvoted") fetchUpvotedPosts();
+    else if (tabName === "downvoted") fetchDownvotedPosts();
   };
 
   useEffect(() => {
@@ -769,6 +989,8 @@ const fetchHiddenPosts = async () => {
     if (isOwnProfile) {
       fetchHiddenPosts();
       fetchHistoryPosts();
+      fetchUpvotedPosts();
+      fetchDownvotedPosts();
     }
   }, [user, isOwnProfile]);
 
@@ -840,12 +1062,26 @@ const fetchHiddenPosts = async () => {
                 Hidden
               </button>
               {isOwnProfile && (
-                <button
-                  className={`profile-tab ${activeTab === "history" ? "profile-tab-active" : ""}`}
-                  onClick={() => handleTabClick("history")}
-                >
-                  History
-                </button>
+                <>
+                  <button
+                    className={`profile-tab ${activeTab === "history" ? "profile-tab-active" : ""}`}
+                    onClick={() => handleTabClick("history")}
+                  >
+                    History
+                  </button>
+                  <button
+                    className={`profile-tab ${activeTab === "upvoted" ? "profile-tab-active" : ""}`}
+                    onClick={() => handleTabClick("upvoted")}
+                  >
+                    Upvoted
+                  </button>
+                  <button
+                    className={`profile-tab ${activeTab === "downvoted" ? "profile-tab-active" : ""}`}
+                    onClick={() => handleTabClick("downvoted")}
+                  >
+                    Downvoted
+                  </button>
+                </>
               )}
             </div>
 

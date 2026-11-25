@@ -5,6 +5,8 @@ import { formatDistanceToNow } from 'date-fns';
 function Post({
   postId,
   username,
+  authorId,
+  currentUser,
   time,
   title,
   preview,
@@ -22,7 +24,11 @@ function Post({
   isCommunityPage,
   isSaved = false, // NEW: Add isSaved prop
   onUnsave,        // NEW: Add onUnsave callback
-  onSave           // NEW: Add onSave callback (optional)
+  onSave,          // NEW: Add onSave callback (optional)
+  isModerator = false,
+  modMode = false,
+  onRemovePost,
+  onVoteChange
 }) {
   const [voteCount, setVoteCount] = useState(initialVotes || 0);
   const [vote, setVote] = useState(initialVote || 0);
@@ -107,10 +113,17 @@ function Post({
       if (!res.ok) throw new Error("Vote failed");
 
       const data = await res.json();
-      setVote(data.userVote ?? newVoteValue);
+      const resolvedVote = data.userVote ?? newVoteValue;
+      setVote(resolvedVote);
       setVoteCount(data.score);
+      if (onVoteChange) {
+        onVoteChange(postId, resolvedVote, data.score);
+      }
     } catch (err) {
       console.error(err);
+      if (onVoteChange) {
+        onVoteChange(postId, newVoteValue, voteCount);
+      }
     }
   };
 
@@ -183,6 +196,10 @@ function Post({
 
     if (action === 'save') {
       handleSave(e);
+    } else if (action === 'remove') {
+      if (onRemovePost) {
+        onRemovePost(postId);
+      }
     } else {
       console.log(`${action} clicked for post ${postId}`);
     }
@@ -314,6 +331,22 @@ const handleHide = async (postId) => {
 
           {/* ACTIONS SECTION */}
           <div className="post-meta-actions">
+            {isModerator && modMode && onRemovePost && (
+              <button
+                type="button"
+                className="post-mod-remove-btn"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onRemovePost(postId);
+                }}
+                title="Remove post from community"
+              >
+                <img src="../images/delete.svg" alt="Remove" />
+                <span>Remove</span>
+              </button>
+            )}
+
             {isAllFeed && (
               <button
                 className={`post-join-button ${isJoined ? 'joined' : 'not-joined'}`}
@@ -354,6 +387,15 @@ const handleHide = async (postId) => {
                     <img src="../images/hide.svg" alt="Hide" />
                     <span>Hide</span>
                   </button>
+                  {isModerator && onRemovePost && (
+                    <button
+                      className="post-dots-item post-dots-item-danger"
+                      onClick={(e) => handleMenuAction('remove', e)}
+                    >
+                      <img src="../images/delete.svg" alt="Remove" />
+                      <span>Remove Post</span>
+                    </button>
+                  )}
 
 
                 </div>

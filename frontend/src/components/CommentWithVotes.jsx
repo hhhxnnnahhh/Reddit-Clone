@@ -12,14 +12,28 @@ const markdownToHtml = (text) => {
     .replace(/\n/g, '<br>');
 };
 
-function CommentWithVotes({ comment, onReplyAdded, depth = 0 }) {
+function CommentWithVotes({
+    comment,
+    onReplyAdded,
+    onCommentUpdate,
+    currentUser: propCurrentUser,
+    isModerator = false,
+    onRemoveComment,
+    depth = 0
+}) {
     const [vote, setVote] = useState(comment?.userVote || 0);
     const [voteCount, setVoteCount] = useState(comment?.score || 0);
     const [showReplyInput, setShowReplyInput] = useState(false);
     const [replyText, setReplyText] = useState("");
     const [expanded, setExpanded] = useState(true);
-    const [currentUser, setCurrentUser] = useState(null);
+    const [currentUser, setCurrentUser] = useState(propCurrentUser || null);
     const [replies, setReplies] = useState(comment?.replies || []);
+
+    useEffect(() => {
+        if (Array.isArray(comment?.replies)) {
+            setReplies(comment.replies);
+        }
+    }, [comment?.replies]);
 
     // Maximum depth for nesting (like Reddit)
     const maxDepth = 8;
@@ -319,6 +333,19 @@ const fetchCurrentUser = async () => {
                                 {replies.length} {replies.length === 1 ? 'reply' : 'replies'}
                             </span>
                         )}
+
+                        {/* Moderator Remove Comment Button */}
+                        {isModerator && onRemoveComment && (
+                            <button
+                                type="button"
+                                className="comment-mod-remove-btn"
+                                onClick={() => onRemoveComment(comment._id)}
+                                title="Remove comment as moderator"
+                            >
+                                <img src="../images/delete.svg" alt="Remove" />
+                                <span>Remove</span>
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -358,6 +385,10 @@ const fetchCurrentUser = async () => {
                                 key={reply._id}
                                 comment={reply}
                                 onReplyAdded={onReplyAdded}
+                                onCommentUpdate={onCommentUpdate}
+                                currentUser={currentUser}
+                                isModerator={isModerator}
+                                onRemoveComment={onRemoveComment}
                                 depth={depth + 1}
                             />
                         ))}

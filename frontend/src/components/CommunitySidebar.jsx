@@ -7,7 +7,11 @@ const CommunitySidebar = ({
   post, 
   currentUser, 
   showJoinButton = true,
-  isCommunityPage = false
+  isCommunityPage = false,
+  isModerator = false,
+  modMode = false,
+  onToggleModMode,
+  onOpenModTools
 }) => {
   const [community, setCommunity] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -223,12 +227,38 @@ const CommunitySidebar = ({
           </div>
         </div>
 
-        {/* Message Mods Section */}
+        {/* Message Mods & Moderator Controls Section */}
         <div className="sidebar-section message-mods-section">
           <div className="section-title">MODERATION</div>
-          <button className="message-mods-main-btn">
-            Message the Mods
-          </button>
+          {(isModerator || (community && currentUser && (
+            String(community.creator?._id || community.creator || community.createdBy?._id || community.createdBy) === String(currentUser._id || currentUser.id) ||
+            (community.creator?.username && currentUser.username && community.creator.username.toLowerCase() === currentUser.username.toLowerCase())
+          ))) ? (
+            <div className="sidebar-mod-controls" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              {onToggleModMode && (
+                <button
+                  type="button"
+                  className={`message-mods-main-btn ${modMode ? "mod-active" : ""}`}
+                  onClick={onToggleModMode}
+                >
+                  {modMode ? "🛡️ Mod Mode: ON" : "🛡️ Enable Mod Mode"}
+                </button>
+              )}
+              {onOpenModTools && (
+                <button
+                  type="button"
+                  className="message-mods-main-btn"
+                  onClick={onOpenModTools}
+                >
+                  ⚙️ Mod Tools
+                </button>
+              )}
+            </div>
+          ) : (
+            <button className="message-mods-main-btn">
+              Message the Mods
+            </button>
+          )}
         </div>
 
         {/* Moderators Section */}
@@ -240,18 +270,35 @@ const CommunitySidebar = ({
             </button>
           </div>
           <div className="moderators-grid">
-            <div className="moderator-item">
-              <span className="moderator-name">u/admin_user</span>
-            </div>
-            <div className="moderator-item">
-              <span className="moderator-name">u/tech_guru</span>
-            </div>
-            <div className="moderator-item">
-              <span className="moderator-name">u/code_wizard</span>
-            </div>
-            <div className="moderator-item">
-              <span className="moderator-name">u/community_helper</span>
-            </div>
+            {community.creator?.username || community.createdBy?.username ? (
+              <div className="moderator-item">
+                <span className="moderator-name">
+                  u/{community.creator?.username || community.createdBy?.username} (Creator)
+                </span>
+              </div>
+            ) : null}
+            {Array.isArray(community.moderators) && community.moderators.length > 0 ? (
+              community.moderators.map((mod, idx) => (
+                <div key={mod._id || idx} className="moderator-item">
+                  <span className="moderator-name">u/{mod.username || mod}</span>
+                </div>
+              ))
+            ) : (
+              <>
+                <div className="moderator-item">
+                  <span className="moderator-name">u/admin_user</span>
+                </div>
+                <div className="moderator-item">
+                  <span className="moderator-name">u/tech_guru</span>
+                </div>
+                <div className="moderator-item">
+                  <span className="moderator-name">u/code_wizard</span>
+                </div>
+                <div className="moderator-item">
+                  <span className="moderator-name">u/community_helper</span>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { useParams, Link, useLocation } from "react-router-dom";
+import { useParams, Link, useLocation, useNavigate } from "react-router-dom";
 import Sidebar from "../components/sidebar";
 import Header from "../components/header";
 import CommentWithVotes from "../components/CommentWithVotes";
 import CommunitySidebar from "../components/CommunitySidebar";
 import { formatDistanceToNow } from 'date-fns';
+import "../styles/postpage.css";
 
 function PostPage() {
   const { postId } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const [post, setPost] = useState(location.state?.post || null);
   const [comments, setComments] = useState([]);
@@ -86,28 +88,165 @@ function PostPage() {
     }
   }, [post?.community?.name, allCommunities]);
 
-  // Fetch current user info - SIMPLIFIED without auth checks
+  // Fetch current user info (check /api/users/me first, fallback to localStorage)
   useEffect(() => {
     const fetchCurrentUser = async () => {
       try {
-        // Get user info from localStorage (no token required)
+        const token = localStorage.getItem("token");
+        const headers = { "Content-Type": "application/json" };
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+
+        const res = await fetch("/api/users/me", {
+          headers,
+          credentials: "include",
+        });
+        if (res.ok) {
+          const userData = await res.json();
+          setCurrentUser(userData);
+          return;
+        }
+
+        // Fallback to localStorage
         const savedUsername = localStorage.getItem("username") || "Guest";
+        const savedUserId = localStorage.getItem("userId") || null;
         const savedAvatar = localStorage.getItem("userAvatar") || "../images/avatar.png";
 
         setCurrentUser({
+          _id: savedUserId,
           username: savedUsername,
           avatarUrl: savedAvatar
         });
       } catch (error) {
         console.error("Failed to fetch current user:", error);
         setCurrentUser({
-          username: "Guest",
-          avatarUrl: "../images/avatar.png"
+          username: localStorage.getItem("username") || "Guest",
+          avatarUrl: localStorage.getItem("userAvatar") || "../images/avatar.png"
         });
       }
     };
     fetchCurrentUser();
   }, []);
+
+  // Check if current user is the creator / moderator of the post's community
+  const isModerator = React.useMemo(() => {
+    const comm = currentCommunity || post?.community;
+    if (!comm || !currentUser) return false;
+    const userId = currentUser._id || currentUser.id;
+    const username = currentUser.username?.toLowerCase();
+
+    const creatorId = comm.creator?._id || comm.creator || comm.createdBy?._id || comm.createdBy;
+    const creatorUsername = (comm.creator?.username || comm.createdBy?.username || comm.creatorUsername)?.toLowerCase();
+
+    if (userId && creatorId && String(userId) === String(creatorId)) return true;
+    if (username && creatorUsername && username === creatorUsername) return true;
+
+    if (Array.isArray(comm.moderators)) {
+      return comm.moderators.some((mod) => {
+        const modId = mod?._id || mod;
+        const modName = mod?.username?.toLowerCase();
+        return (userId && modId && String(userId) === String(modId)) || (username && modName && username === modName);
+      });
+    }
+    return false;
+  }, [currentCommunity, post?.community, currentUser]);
+
+  // 🔹 Moderator action: remove post
+  const handleRemovePost = async () => {
+    if (!postId) return;
+    const communityName = post?.community?.name || currentCommunity?.name || "this community";
+    if (!window.confirm(`Are you sure you want to remove this post from r/${communityName}?`)) {
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem("token");
+      const headers = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
+      let res = await fetch(`/api/posts/${postId}`, {
+        method: "DELETE",
+        headers,
+        credentials: "include",
+      });
+
+      if (!res.ok && (currentCommunity?._id || post?.community?._id)) {
+        const commId = currentCommunity?._id || post?.community?._id;
+        res = await fetch(`/api/communities/${commId}/posts/${postId}`, {
+          method: "DELETE",
+          headers,
+          credentials: "include",
+        });
+      }
+
+      if (res.ok) {
+        setShowDropdown(false);
+        if (post?.community?.name) {
+          navigate(`/community/${post.community.name}`);
+        } else {
+          navigate("/explore");
+        }
+      } else {
+        const errText = await res.text();
+        alert("Failed to remove post: " + (errText || res.statusText));
+      }
+    } catch (error) {
+      console.error("Error removing post:", error);
+      alert("An error occurred while removing the post.");
+    }
+  };
+
+  // 🔹 Moderator action: remove comment (supports nested comment removal)
+  const removeCommentFromTree = useCallback((list, targetId) => {
+    return list
+      .filter((c) => c._id !== targetId)
+      .map((c) => ({
+        ...c,
+        replies: Array.isArray(c.replies) ? removeCommentFromTree(c.replies, targetId) : c.replies,
+      }));
+  }, []);
+
+  const handleRemoveComment = async (commentId) => {
+    if (!commentId) return;
+    if (!window.confirm("Are you sure you want to remove this comment?")) {
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem("token");
+      const headers = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
+      let res = await fetch(`/api/comments/${commentId}`, {
+        method: "DELETE",
+        headers,
+        credentials: "include",
+      });
+
+      if (!res.ok && (currentCommunity?._id || post?.community?._id)) {
+        const commId = currentCommunity?._id || post?.community?._id;
+        res = await fetch(`/api/communities/${commId}/comments/${commentId}`, {
+          method: "DELETE",
+          headers,
+          credentials: "include",
+        });
+      }
+
+      if (res.ok) {
+        setComments((prev) => removeCommentFromTree(prev, commentId));
+        setPost((prev) =>
+          prev
+            ? { ...prev, commentCount: Math.max(0, (prev.commentCount || comments.length) - 1) }
+            : prev
+        );
+      } else {
+        const errText = await res.text();
+        alert("Failed to remove comment: " + (errText || res.statusText));
+      }
+    } catch (error) {
+      console.error("Error removing comment:", error);
+      alert("An error occurred while removing the comment.");
+    }
+  };
 
   const fetchPost = useCallback(async () => {
     if (!postId) {
@@ -651,7 +790,14 @@ useEffect(() => {
                       >
                         {isHiding ? "Processing..." : (isHidden ? "Unhide" : "Hide")}
                       </button>
-                      
+                      {isModerator && (
+                        <button
+                          className="dropdown-item dropdown-item-danger"
+                          onClick={handleRemovePost}
+                        >
+                          🛡️ Remove Post (Mod)
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -716,6 +862,18 @@ useEffect(() => {
                   />
                   <span>{post.commentCount || comments.length} Comments</span>
                 </button>
+
+                {isModerator && (
+                  <button
+                    type="button"
+                    className="post-action-btn post-mod-remove-action-btn"
+                    onClick={handleRemovePost}
+                    title="Remove post as moderator"
+                  >
+                    <img src="../images/delete.svg" alt="Remove" className="action-icon" style={{ width: "16px", height: "16px" }} />
+                    <span>Remove Post</span>
+                  </button>
+                )}
 
               </div>
 
@@ -818,6 +976,8 @@ useEffect(() => {
                         comment={comment}
                         currentUser={currentUser}
                         onCommentUpdate={fetchPost}
+                        isModerator={isModerator}
+                        onRemoveComment={handleRemoveComment}
                       />
                     ))
                   )}
@@ -834,6 +994,7 @@ useEffect(() => {
                 post={post}
                 currentUser={currentUser}
                 isCommunityPage={false}
+                isModerator={isModerator}
               />
             </div>
           </div>

@@ -1399,3 +1399,49 @@
   background-color: #343a40;
   border-color: #495057;
 }
+
+/* ========== MEMBER B: MODERATOR POST & COMMENT REMOVAL UI ========== */
+.dropdown-item-danger {
+  color: #d93a00 !important;
+  font-weight: 600;
+}
+
+.dropdown-item-danger:hover {
+  background-color: rgba(217, 58, 0, 0.1) !important;
+}
+
+.post-mod-remove-action-btn {
+  border-color: rgba(217, 58, 0, 0.4) !important;
+  color: #d93a00 !important;
+}
+
+.post-mod-remove-action-btn:hover {
+  background-color: rgba(217, 58, 0, 0.12) !important;
+}
+
+.comment-mod-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 12px;
+  padding: 3px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(217, 58, 0, 0.35);
+  background: rgba(217, 58, 0, 0.08);
+  color: #d93a00;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.comment-mod-remove-btn:hover {
+  background: #d93a00;
+  color: #fff;
+}
+
+.comment-mod-remove-btn img {
+  width: 14px !important;
+  height: 14px !important;
+  padding: 0 !important;
+}
