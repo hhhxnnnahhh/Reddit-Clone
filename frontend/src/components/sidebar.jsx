@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Link, useLocation } from "react-router-dom";
 import CreateCommunityPopup from "./create-community";
 import CustomFeedPopup from "./CustomFeedPopup";
+import "../styles/sidebar.css";
 
 function Sidebar() {
   const [recent, setRecent] = useState([]);

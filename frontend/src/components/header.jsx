@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { Link } from "react-router-dom";
 import SearchBar from "../components/searchbar";
 import Chat from "../components/Chat";
+import "../styles/header.css";
+import "../styles/search.css";
 
 function Header() {
   const [currentUser, setCurrentUser] = useState(null);
