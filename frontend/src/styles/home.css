@@ -1,0 +1,249 @@
+/* Add these new variables for icons */
+:root {
+  /* Light theme variables */
+  --bg-color: #ffffff;
+  --text-color: #333333;
+  --border-color: #e6e7eb;
+  --hover-bg: #e9e8e8;
+  --menu-bg: #ffffff;
+  --menu-border: #ddd;
+  --menu-hover: #dbdbdc;
+  --sidebar-bg: #f3f3f3;
+  --sidebar-hover: #fafafa;
+  --sidebar-border: #eee;
+  --sidebar-text: #333;
+  --sidebar-community: #0079d3;
+  --sidebar-details: #777;
+  --card-title: #555;
+  /* Icon colors */
+  --icon-color: #333333;
+  --icon-hover: #000000;
+  --down-icon-filter: none;
+  --view-icon-filter: none;
+}
+
+[data-theme="dark"] {
+  /* Dark theme variables */
+  --bg-color: #1a1a1a;
+  --text-color: #f5f5f5;
+  --border-color: #444;
+  --hover-bg: #333;
+  --menu-bg: #2d2d2d;
+  --menu-border: #555;
+  --menu-hover: #444;
+  --sidebar-bg: #252525;
+  --sidebar-hover: #333;
+  --sidebar-border: #444;
+  --sidebar-text: #e0e0e0;
+  --sidebar-community: #66b0ff;
+  --sidebar-details: #aaa;
+  --card-title: #bbb;
+  /* Icon colors for dark mode */
+  --icon-color: #f5f5f5;
+  --icon-hover: #ffffff;
+  --down-icon-filter: invert(1) brightness(2);
+  --view-icon-filter: invert(1) brightness(2);
+}
+
+/* Apply variables to your existing CSS */
+.posts-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 6px;
+  margin-bottom: 12px;
+}
+
+.mini-sort, .mini-view {
+  position: relative;
+  border-radius: 6px;
+  background-color: transparent;
+}
+
+.mini-sort:hover,
+.mini-view:hover {
+  background-color: var(--hover-bg);
+}
+
+.mini-sort-btn,
+.mini-view-btn {
+  background: none;
+  border: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  cursor: pointer;
+  color: var(--text-color);
+}
+
+.down-icon {
+  width: 12px;
+  opacity: 0.7;
+  filter: var(--down-icon-filter);
+  transition: filter 0.3s ease;
+}
+
+/* Style for view icons */
+.mini-view-btn img {
+  filter: var(--view-icon-filter);
+  transition: filter 0.3s ease;
+}
+
+/* Specific view icons */
+.card-view-icon,
+.compact-view-icon {
+  width: 16px;
+  height: 16px;
+  filter: var(--view-icon-filter);
+  transition: filter 0.3s ease;
+}
+
+.mini-sort-menu, 
+.mini-view-menu {
+  position: absolute;
+  top: 26px;
+  left: 0;
+  background: var(--menu-bg);
+  border: 1px solid var(--menu-border);
+  border-radius: 6px;
+  list-style: none;
+  padding: 6px 0;
+  display: none;
+  width: 120px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  font-size: 13px;
+  z-index: 50;
+}
+
+.mini-sort-menu li,
+.mini-view-menu li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  cursor: pointer;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 6px;
+  transition: background-color 0.2s ease;
+  color: var(--text-color);
+}
+
+.mini-sort-menu li:hover,
+.mini-view-menu li:hover {
+  background-color: var(--menu-hover);
+}
+
+.mini-sort-menu.open,
+.mini-view-menu.open {
+  display: block;
+}
+
+.home-layout-wrapper {
+    max-width: 1000px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: flex-start;
+    align-items: flex-start;
+    gap: 24px;
+    padding-top: 8px;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+}
+
+.main-posts-column {
+    flex-shrink: 0;
+    width: 100%;
+    max-width: 640px;
+}
+
+.right-sidebar-column {
+    flex-shrink: 0;
+    width: 310px;
+    position: sticky;
+    top: 73px;
+    border-radius: 50px;
+    padding-top: 0;
+    display: none;
+    margin-left: 80px;
+    margin-right: auto;
+}
+
+@media (min-width: 1024px) {
+    .right-sidebar-column {
+        display: block;
+    }
+}
+
+.post-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.right-sidebar-card {
+    background-color: var(--sidebar-bg);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+.card-title {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--card-title);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--sidebar-border);
+    padding-bottom: 4px;
+}
+
+.right-sidebar-post-link {
+    display: block;
+    padding: 8px 0;
+    text-decoration: none;
+    color: var(--sidebar-text);
+    border-bottom: 1px solid var(--sidebar-border);
+    transition: background-color 0.2s;
+}
+
+.right-sidebar-post-link:hover {
+    background-color: var(--sidebar-hover);
+}
+
+.sidebar-community {
+    font-size: 12px;
+    color: var(--sidebar-community);
+    font-weight: 500;
+    margin-bottom: 2px;
+}
+
+.sidebar-post-title {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    margin-bottom: 2px;
+}
+
+.sidebar-details {
+    font-size: 11px;
+    color: var(--sidebar-details);
+}
+
+/* Add this for body background */
+body {
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+
+.view-icon {
+  width: 16px;
+  height: 16px;
+  fill: var(--icon-color);
+  stroke: var(--icon-color);
+  transition: fill 0.3s ease, stroke 0.3s ease;
+}

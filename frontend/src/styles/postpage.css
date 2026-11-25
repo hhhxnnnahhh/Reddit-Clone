@@ -1,0 +1,1401 @@
+:root {
+  /* Light theme variables for post page */
+  --post-page-bg: transparent;
+  --post-card-bg: white;
+  --post-text: #1c1c1c;
+  --post-meta-text: #787c7e;
+  --post-username-text: #656869;
+  --post-border: #edeff1;
+  --post-light-border: #f0f0f0;
+  --post-action-bg: #e4e6e8;
+  --post-action-border: #d0d0d0;
+  --post-action-hover: #d8dadc;
+  --post-action-active: #c8cacc;
+  --post-vote-bg: #f8f9fa;
+  --post-vote-border: #edeff1;
+  --post-vote-hover: #e9e9e9;
+  --post-dropdown-bg: white;
+  --post-dropdown-border: #e5e5e5;
+  --post-dropdown-shadow: rgba(0, 0, 0, 0.1);
+  --post-comment-bg: white;
+  --post-comment-input-bg: #f8f9fa;
+  --post-comment-input-border: #edeff1;
+  --post-comment-toolbar-bg: #f8f9fa;
+  --post-comment-toolbar-border: #edeff1;
+  --post-comment-btn-bg: #f8f9fa;
+  --post-comment-btn-border: #edeff1;
+  --post-comment-btn-text: #787c7e;
+  --post-comment-submit-bg: #0079d3;
+  --post-comment-submit-hover: #005fa3;
+  --post-comment-submit-text: white;
+  --post-sort-hover-bg: #e9e9e9;
+  --post-sort-hover-border: #d0d0d0;
+  --post-search-bg: #f8f9fa;
+  --post-search-border: #edeff1;
+  --post-search-focus-border: #0079d3;
+  --post-search-focus-shadow: rgba(0, 121, 211, 0.1);
+  --post-loading-border: #f3f3f3;
+  --post-loading-spinner: #0079d3;
+}
+
+[data-theme="dark"] {
+  /* Dark theme variables for post page */
+  --post-page-bg: transparent;
+  --post-card-bg: #1a1a1a;
+  --post-text: #f5f5f5;
+  --post-meta-text: #aaa;
+  --post-username-text: #bbb;
+  --post-border: #333;
+  --post-light-border: #444;
+  --post-action-bg: #2d2d2d;
+  --post-action-border: #444;
+  --post-action-hover: #333;
+  --post-action-active: #3a3a3a;
+  --post-vote-bg: #252525;
+  --post-vote-border: #333;
+  --post-vote-hover: #2a2a2a;
+  --post-dropdown-bg: #2d2d2d;
+  --post-dropdown-border: #444;
+  --post-dropdown-shadow: rgba(0, 0, 0, 0.3);
+  --post-comment-bg: #1a1a1a;
+  --post-comment-input-bg: #252525;
+  --post-comment-input-border: #333;
+  --post-comment-toolbar-bg: #252525;
+  --post-comment-toolbar-border: #333;
+  --post-comment-btn-bg: #252525;
+  --post-comment-btn-border: #333;
+  --post-comment-btn-text: #aaa;
+  --post-comment-submit-bg: #0079d3;
+  --post-comment-submit-hover: #005fa3;
+  --post-comment-submit-text: white;
+  --post-sort-hover-bg: #333;
+  --post-sort-hover-border: #444;
+  --post-search-bg: #252525;
+  --post-search-border: #333;
+  --post-search-focus-border: #0079d3;
+  --post-search-focus-shadow: rgba(0, 121, 211, 0.2);
+  --post-loading-border: #333;
+  --post-loading-spinner: #0079d3;
+}
+
+/* PostPage.css - FIXED VERSION */
+
+/* Main container with two-column layout */
+.post-page-container {
+  max-width: 1200px;
+  margin: 80px auto 20px 280px; /* Adjusted margin-left */
+  padding: 20px;
+  background-color: var(--post-page-bg);
+  transition: background-color 0.3s ease;
+}
+
+.post-page-content {
+  display: flex;
+  gap: 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.post-main-column {
+  flex: 1;
+  min-width: 0;
+}
+
+.post-sidebar-column {
+  width: 312px;
+  flex-shrink: 0;
+}
+
+/* --- Loading and Error States --- */
+.post-page-loading,
+.post-page-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 60vh;
+  text-align: center;
+  color: var(--post-text);
+  transition: color 0.3s ease;
+}
+
+.loading-spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid var(--post-loading-border);
+  border-top: 4px solid var(--post-loading-spinner);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 16px;
+  transition: border-color 0.3s ease;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* --- Header Navigation & Button Fixes --- */
+
+.post-header-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+  position: relative;
+  padding: 8px 0;
+}
+
+/* NUCLEAR FIX 1: Back button */
+.back-button {
+  all: unset !important;
+  background: var(--post-action-bg) !important;
+  border: none !important;
+  border-radius: 50% !important;
+  width: 32px !important;
+  height: 32px !important;
+  
+  /* Use standard Flex properties for centering */
+  display: flex !important; 
+  align-items: center !important;
+  justify-content: center !important;
+  
+  /* Critical Fix: Anchors the absolute SVG inside */
+  position: relative !important; 
+  
+  cursor: pointer !important;
+  transition: background-color 0.2s !important;
+  flex-shrink: 0 !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.back-button:hover {
+  background: var(--post-action-hover) !important;
+}
+
+/* NUCLEAR FIX: Back button icon container */
+.back-button-icon {
+  display: inline-block !important;
+  width: 20px !important;
+  height: 20px !important;
+  position: relative !important;
+  flex-shrink: 0 !important;
+  vertical-align: middle !important;
+}
+
+/* NUCLEAR FIX: Back button SVG */
+.back-button-icon svg {
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  width: 16px !important;
+  height: 16px !important;
+  display: block !important;
+  color: var(--post-text) !important;
+  fill: currentColor !important;
+  stroke: currentColor !important;
+  transition: none !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+}
+
+/* Dark mode icon fix for back button */
+[data-theme="dark"] .back-button-icon svg {
+  filter: invert(1) brightness(1.5) !important;
+}
+
+/* NUCLEAR FIX 2A: Options Container - Set position: relative to anchor the dropdown */
+.post-options-container {
+  position: relative;
+}
+
+/* NUCLEAR FIX 2B: Options button */
+.post-options-button {
+  all: unset !important;
+  background: var(--post-vote-bg) !important;
+  border: none !important;
+  border-radius: 50% !important;
+  width: 32px !important;
+  height: 32px !important;
+  
+  /* Use standard Flex properties for centering */
+  display: flex !important; 
+  align-items: center !important;
+  justify-content: center !important;
+  
+  /* Critical Fix: Anchors the absolute SVG inside */
+  position: relative !important; 
+  
+  cursor: pointer !important;
+  transition: all 0.2s !important;
+  flex-shrink: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.post-options-button:hover {
+  background: var(--post-vote-hover) !important;
+}
+
+/* NUCLEAR FIX: Options button icon container */
+.post-options-icon {
+  display: inline-block !important;
+  width: 20px !important;
+  height: 20px !important;
+  position: relative !important;
+  flex-shrink: 0 !important;
+  vertical-align: middle !important;
+}
+
+/* NUCLEAR FIX: Options button SVG */
+.post-options-icon svg {
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  width: 16px !important;
+  height: 16px !important;
+  display: block !important;
+  color: var(--post-meta-text) !important;
+  fill: currentColor !important;
+  stroke: currentColor !important;
+  transition: none !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+}
+
+/* Dark mode icon fix for options button */
+[data-theme="dark"] .post-options-icon svg {
+  filter: invert(1) brightness(1.5) !important;
+}
+
+/* Options button wrapper (outermost) */
+.post-options-wrapper {
+  margin-left: auto; /* Pushes it to the right */
+  flex-shrink: 0;
+}
+
+/* Dropdown menu */
+.post-options-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  background: var(--post-dropdown-bg);
+  border: 1px solid var(--post-dropdown-border);
+  border-radius: 4px;
+  box-shadow: 0 2px 10px var(--post-dropdown-shadow);
+  z-index: 1000;
+  min-width: 140px;
+  margin-top: 8px;
+  transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+/* --- Post Content & Community Info --- */
+
+.post-page-community-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1; 
+}
+
+.post-page-community-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--post-border);
+  transition: border-color 0.3s ease;
+}
+
+.post-page-community-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.post-page-community-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.post-page-community-name {
+  font-weight: 600;
+  color: var(--post-text);
+  font-size: 13px;
+  line-height: 1.2;
+  transition: color 0.3s ease;
+}
+
+.post-page-time-inline {
+  font-size: 12px;
+  color: var(--post-meta-text);
+  line-height: 1.2;
+  transition: color 0.3s ease;
+}
+
+.post-page-username-below {
+  font-size: 13px;
+  color: var(--post-username-text);
+  font-weight: 400;
+  line-height: 1.2;
+  transition: color 0.3s ease;
+}
+
+.post-content-card {
+  background: var(--post-card-bg);
+  border-radius: 4px;
+  margin-bottom: 16px;
+  overflow: hidden;
+  padding: 12px 16px;
+  transition: background-color 0.3s ease;
+}
+
+.post-title-large {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 8px 0 12px 0;
+  color: var(--post-text);
+  line-height: 1.4;
+  transition: color 0.3s ease;
+}
+
+.post-content {
+  margin-bottom: 12px;
+  width: 100%;
+}
+
+.post-media {
+  text-align: center;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.post-image {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+  display: block;
+  margin: 0 auto;
+  max-height: 80vh;
+  object-fit: contain;
+}
+
+.post-text {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--post-text);
+  width: 100%;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  transition: color 0.3s ease;
+}
+
+.post-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  margin-top: 12px;
+}
+
+.post-voting-horizontal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--post-vote-bg);
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--post-vote-border);
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.post-voting-horizontal .vote-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+
+.post-voting-horizontal .vote-btn:hover {
+  background: var(--post-vote-hover);
+}
+
+.post-voting-horizontal .vote-btn img {
+  width: 20px;
+  height: 20px;
+  transition: filter 0.3s ease;
+}
+
+/* Dark mode icon fix for vote buttons */
+[data-theme="dark"] .post-voting-horizontal .vote-btn img {
+  filter: invert(1) brightness(1.5);
+}
+
+/* Keep the color filters for upvote/downvote states */
+.post-voting-horizontal .vote-btn.upvote:hover img {
+  filter: brightness(0) saturate(100%) invert(33%) sepia(99%) saturate(2485%) hue-rotate(1deg) brightness(102%) contrast(106%);
+}
+
+.post-voting-horizontal .vote-btn.downvote:hover img {
+  filter: brightness(0) saturate(100%) invert(44%) sepia(98%) saturate(605%) hue-rotate(194deg) brightness(97%) contrast(101%);
+}
+
+.post-voting-horizontal .vote-btn.active.upvote img {
+  filter: brightness(0) saturate(100%) invert(33%) sepia(99%) saturate(2485%) hue-rotate(1deg) brightness(102%) contrast(106%);
+}
+
+.post-voting-horizontal .vote-btn.active.downvote img {
+  filter: brightness(0) saturate(100%) invert(44%) sepia(98%) saturate(605%) hue-rotate(194deg) brightness(97%) contrast(101%);
+}
+
+.post-voting-horizontal .vote-count {
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--post-text);
+  min-width: 20px;
+  text-align: center;
+  transition: color 0.3s ease;
+}
+
+.post-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--post-action-bg);
+  border: 1px solid var(--post-action-border);
+  color: var(--post-text);
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+}
+
+.post-action-btn:hover {
+  background: var(--post-action-hover);
+  border-color: var(--post-action-active);
+}
+
+.action-icon {
+  font-size: 16px;
+}
+
+.comments-section {
+  background: var(--post-comment-bg);
+  border-radius: 4px;
+  overflow: hidden;
+  transition: background-color 0.3s ease;
+}
+
+.add-comment-card {
+  padding: 16px;
+  border-bottom: 1px solid var(--post-light-border);
+  position: relative;
+  transition: border-color 0.3s ease;
+}
+
+.comment-input-header {
+  font-size: 12px;
+  color: var(--post-meta-text);
+  margin-bottom: 8px;
+  transition: color 0.3s ease;
+}
+
+.formatting-toolbar {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 4px;
+  background: var(--post-comment-toolbar-bg);
+  border: 1px solid var(--post-comment-toolbar-border);
+  border-radius: 6px;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: all 0.3s ease, background-color 0.3s ease, border-color 0.3s ease;
+  pointer-events: none;
+}
+
+.formatting-toolbar.visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: all;
+}
+
+.format-btn {
+  background: var(--post-card-bg);
+  border: 1px solid var(--post-action-border);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s, background-color 0.3s ease, border-color 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 24px;
+  color: var(--post-text);
+}
+
+.format-btn:hover {
+  background: var(--post-vote-hover);
+  border-color: #0079d3;
+}
+
+.comment-textarea {
+  width: calc(100% - 24px); 
+  margin: 0 12px;
+  padding: 12px;
+  border: 1px solid var(--post-comment-input-border);
+  border-radius: 4px;
+  resize: vertical;
+  font-family: inherit;
+  font-size: 14px;
+  transition: border-color 0.2s, background-color 0.3s ease, color 0.3s ease;
+  min-height: 80px; 
+  display: block;
+  background-color: var(--post-comment-input-bg);
+  color: var(--post-text);
+}
+
+.comment-textarea:focus {
+  outline: none;
+  border-color: #0079d3;
+  margin: 0 12px; 
+}
+
+.comment-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+  padding: 0 12px;
+}
+
+.comment-actions-left {
+  display: flex;
+  align-items: center;
+}
+
+.format-toggle-btn {
+  background: var(--post-comment-btn-bg);
+  border: 1px solid var(--post-comment-btn-border);
+  border-radius: 20px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--post-comment-btn-text);
+  cursor: pointer;
+  transition: all 0.2s, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+}
+
+.format-toggle-btn:hover {
+  background: var(--post-vote-hover);
+  border-color: var(--post-action-border);
+}
+
+.comment-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.comment-cancel-btn {
+  background: var(--post-comment-btn-bg);
+  border: 1px solid var(--post-comment-btn-border);
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--post-comment-btn-text);
+  cursor: pointer;
+  transition: all 0.2s, background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+}
+
+.comment-cancel-btn:hover {
+  background: var(--post-vote-hover);
+  border-color: var(--post-action-border);
+}
+
+.comment-submit-btn {
+  background: var(--post-comment-submit-bg);
+  color: var(--post-comment-submit-text);
+  border: none;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.comment-submit-btn:hover:not(:disabled) {
+  background: var(--post-comment-submit-hover);
+}
+
+.comment-submit-btn:disabled {
+  background: #666;
+  cursor: not-allowed;
+}
+
+.comments-list {
+  padding: 0;
+}
+
+.comments-header {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  padding: 16px;
+  border-bottom: 1px solid var(--post-light-border);
+  transition: border-color 0.3s ease;
+}
+
+.comments-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.comments-header-left h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--post-text);
+  margin: 0;
+  transition: color 0.3s ease;
+}
+
+.comments-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.sort-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+}
+
+.sort-by-text {
+  font-size: 12px;
+  color: var(--post-meta-text);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 0.3s ease;
+}
+
+.sort-container {
+  position: relative;
+  display: inline-block;
+}
+
+.sort-select {
+  padding: 6px 32px 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  font-size: 12px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--post-meta-text);
+  font-weight: 600;
+  appearance: none;
+  transition: all 0.2s ease, color 0.3s ease;
+  position: relative;
+  z-index: 2;
+  min-width: 120px;
+}
+
+.sort-container::after {
+  content: "▼";
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  color: var(--post-meta-text);
+  pointer-events: none;
+  z-index: 3;
+  transition: color 0.3s ease;
+}
+
+.sort-container::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--post-sort-hover-bg);
+  border: 1px solid var(--post-sort-hover-border);
+  border-radius: 20px;
+  opacity: 0;
+  transition: all 0.2s ease, background-color 0.3s ease, border-color 0.3s ease;
+  z-index: 1;
+}
+
+.sort-container:hover::before {
+  opacity: 1;
+}
+
+.sort-select:hover {
+  color: var(--post-text);
+}
+
+.sort-select:focus {
+  outline: none;
+  color: var(--post-text);
+}
+
+.sort-select:focus + .sort-container::before {
+  opacity: 1;
+  border-color: #0079d3;
+  background: var(--post-sort-hover-bg);
+}
+
+.search-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: var(--post-search-bg);
+  border: 1px solid var(--post-search-border);
+  border-radius: 20px;
+  padding: 6px 12px 6px 32px;
+  transition: all 0.2s ease, background-color 0.3s ease, border-color 0.3s ease;
+  min-width: 200px;
+}
+
+.search-input-wrapper:focus-within {
+  background: var(--post-card-bg);
+  border-color: var(--post-search-focus-border);
+  box-shadow: 0 0 0 2px var(--post-search-focus-shadow);
+}
+
+/* NUCLEAR FIX: Search icon container */
+.search-icon-container {
+  display: inline-block !important;
+  width: 18px !important;
+  height: 18px !important;
+  position: absolute !important;
+  left: 12px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  flex-shrink: 0 !important;
+  vertical-align: middle !important;
+  pointer-events: none !important;
+}
+
+/* NUCLEAR FIX: Search icon SVG */
+.search-icon-container svg {
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  width: 16px !important;
+  height: 16px !important;
+  display: block !important;
+  color: var(--post-meta-text) !important;
+  fill: currentColor !important;
+  stroke: currentColor !important;
+  transition: none !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+}
+
+/* Dark mode icon fix for search icon */
+[data-theme="dark"] .search-icon-container svg {
+  filter: invert(1) brightness(1.5) !important;
+}
+
+.search-input {
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--post-text);
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  transition: color 0.3s ease;
+}
+
+.search-input::placeholder {
+  color: var(--post-meta-text);
+  font-weight: 400;
+}
+
+.clear-search-btn {
+  background: none;
+  border: none;
+  color: var(--post-meta-text);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: all 0.2s ease, background-color 0.3s ease, color 0.3s ease;
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+
+.clear-search-btn:hover {
+  background: var(--post-vote-hover);
+  color: var(--post-text);
+}
+
+.no-comments {
+  padding: 40px 16px;
+  text-align: center;
+  color: var(--post-meta-text);
+  transition: color 0.3s ease;
+}
+
+.comments-container {
+  padding: 0;
+}
+
+.dropdown-item {
+  width: 100%;
+  padding: 10px 16px;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--post-text);
+  transition: background-color 0.2s, color 0.3s ease;
+  border-bottom: 1px solid var(--post-light-border);
+}
+
+.dropdown-item:last-child {
+  border-bottom: none;
+}
+
+.dropdown-item:hover {
+  background-color: var(--post-vote-bg);
+}
+
+/* --- Responsive Design --- */
+@media (max-width: 960px) {
+  .post-sidebar-column {
+    display: none;
+  }
+  
+  .post-main-column {
+    width: 100%;
+  }
+  
+  .post-page-content {
+    flex-direction: column;
+  }
+  
+  .post-page-container {
+    margin-left: 0;
+    margin-top: 80px;
+  }
+}
+
+@media (max-width: 768px) {
+  .post-page-container {
+    margin-left: 0;
+    padding: 8px;
+  }
+  
+  .post-page-content {
+    flex-direction: column;
+    gap: 16px;
+  }
+  
+  .post-sidebar-column {
+    width: 100%;
+    order: -1;
+  }
+  
+  .post-actions {
+    flex-wrap: wrap;
+  }
+  
+  .post-voting-horizontal {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--post-action-bg);
+    padding: 6px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--post-action-border);
+  }
+  
+  .comments-header {
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  
+  .comments-controls {
+    width: 100%;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  
+  .comment-actions {
+    flex-direction: column;
+    gap: 12px;
+    align-items: stretch;
+  }
+  
+  .comment-actions-right {
+    justify-content: space-between;
+    width: 100%;
+  }
+  
+  .post-header-navigation {
+    padding: 8px;
+    margin-bottom: 12px;
+  }
+  
+  .post-options-wrapper {
+    margin-left: 0;
+  }
+  
+  .post-page-community-info {
+    max-width: calc(100% - 80px);
+  }
+}
+
+@media (max-width: 480px) {
+  .post-page-community-info {
+    max-width: calc(100% - 60px);
+  }
+  
+  .comments-controls {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  
+  .search-input-wrapper {
+    min-width: 100%;
+    width: 100%;
+  }
+  
+  .sort-container {
+    width: 100%;
+  }
+  
+  .sort-select {
+    width: 100%;
+  }
+}
+
+/* Smooth transitions for theme switching */
+.post-page-container,
+.post-content-card,
+.post-title-large,
+.post-text,
+.post-page-community-name,
+.post-page-time-inline,
+.post-page-username-below,
+.post-voting-horizontal,
+.post-action-btn,
+.comments-section,
+.comment-textarea,
+.search-input-wrapper,
+.sort-select,
+.dropdown-item {
+  transition: background-color 0.3s ease,
+              color 0.3s ease,
+              border-color 0.3s ease,
+              box-shadow 0.3s ease;
+}
+
+/* --- CommentWithVotes Component Specific Styles --- */
+
+.comment-item {
+    display: flex;
+    /* Base padding to allow space for the vertical line and button on the left */
+    padding: 8px 0 0 0;
+    margin-bottom: 4px; /* Space between sibling comments */
+}
+
+/* Container for the vertical line and expand/collapse button */
+.comment-line-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 24px; /* Fixed width for the left column */
+    flex-shrink: 0;
+}
+
+.expand-collapse-btn {
+    all: unset;
+    cursor: pointer;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    line-height: 1;
+    font-weight: bold;
+    color: var(--post-meta-text);
+    background-color: transparent;
+    border: 1px solid transparent;
+    margin-bottom: 4px;
+    transition: all 0.2s;
+}
+
+.expand-collapse-btn:hover {
+    background-color: var(--post-vote-hover);
+    color: var(--post-text);
+    border-color: var(--post-action-border);
+}
+
+.comment-vertical-line {
+    /* The main visual element for nesting */
+    width: 2px;
+    flex-grow: 1; /* Make it take up the remaining height */
+    background-color: var(--post-light-border);
+    cursor: pointer; /* Inherit the clickable area of the thread */
+    transition: background-color 0.3s ease;
+}
+
+.comment-vertical-line:hover {
+    background-color: #0079d3; /* Highlight color on hover */
+}
+
+.comment-content {
+    flex: 1;
+    min-width: 0;
+    padding-left: 8px; /* Space between line container and content */
+}
+
+/* Header (Author, Time) */
+.comment-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.comment-author {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.comment-avatar {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.comment-username {
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--post-username-text);
+    transition: color 0.3s ease;
+}
+
+.comment-time {
+    font-size: 12px;
+    color: var(--post-meta-text);
+    transition: color 0.3s ease;
+}
+
+/* Comment Body */
+.comment-text {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--post-text);
+    width: 100%;
+    overflow-wrap: break-word;
+    transition: color 0.3s ease;
+}
+
+.comment-text strong, .comment-text em, .comment-text code, .comment-text s {
+    /* Ensure markdown styles inherit main comment text color */
+    color: inherit; 
+}
+
+/* Actions below comment (Votes, Reply button) */
+.comment-actions {
+    display: flex;
+    align-items: center;
+    margin-top: 8px;
+    margin-bottom: 4px;
+}
+
+.comment-votes-below {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 0; /* Add a little space around the vote area */
+}
+
+.comment-votes-below img {
+    cursor: pointer;
+    width: 20px;
+    height: 20px;
+    padding: 4px;
+    border-radius: 50%;
+    transition: background-color 0.2s, filter 0.3s ease;
+}
+
+.comment-votes-below img:hover {
+    background-color: var(--post-vote-hover);
+}
+
+/* Specific vote button filter adjustments (ensure they match the post-voting section) */
+.comment-votes-below img[src$="upvote.svg"]:hover,
+.comment-votes-below img[src$="upvote-active.svg"] {
+    filter: brightness(0) saturate(100%) invert(33%) sepia(99%) saturate(2485%) hue-rotate(1deg) brightness(102%) contrast(106%);
+}
+
+.comment-votes-below img[src$="downvote.svg"]:hover,
+.comment-votes-below img[src$="downvote-active.svg"] {
+    filter: brightness(0) saturate(100%) invert(44%) sepia(98%) saturate(605%) hue-rotate(194deg) brightness(97%) contrast(101%);
+}
+
+[data-theme="dark"] .comment-votes-below img {
+    filter: invert(1) brightness(1.5);
+}
+
+.comment-vote-score {
+    font-weight: 700;
+    font-size: 12px;
+    color: var(--post-text);
+    min-width: 16px;
+    text-align: center;
+    transition: color 0.3s ease;
+}
+
+.comment-reply-icon {
+    margin-left: 12px; /* Space between votes and reply icon */
+}
+
+.reply-count {
+    font-size: 12px;
+    color: var(--post-meta-text);
+    margin-left: 8px;
+    transition: color 0.3s ease;
+}
+
+/* Reply Input Area */
+.reply-input-area {
+    margin-top: 8px;
+    padding: 8px;
+    border: 1px solid var(--post-light-border);
+    border-radius: 4px;
+    background-color: var(--post-comment-input-bg);
+    transition: border-color 0.3s ease, background-color 0.3s ease;
+}
+
+.reply-textarea {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid var(--post-comment-input-border);
+    border-radius: 4px;
+    resize: vertical;
+    font-family: inherit;
+    font-size: 13px;
+    transition: border-color 0.2s, background-color 0.3s ease, color 0.3s ease;
+    min-height: 60px;
+    display: block;
+    background-color: var(--post-card-bg); /* Use a slightly different bg for contrast */
+    color: var(--post-text);
+    box-sizing: border-box;
+}
+
+.reply-textarea:focus {
+    outline: none;
+    border-color: #0079d3;
+}
+
+.reply-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.reply-cancel-btn,
+.reply-submit-btn {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.reply-cancel-btn {
+    background: var(--post-comment-btn-bg);
+    border: 1px solid var(--post-comment-btn-border);
+    color: var(--post-comment-btn-text);
+}
+
+.reply-cancel-btn:hover {
+    background: var(--post-vote-hover);
+    border-color: var(--post-action-border);
+}
+
+.reply-submit-btn {
+    background: var(--post-comment-submit-bg);
+    color: var(--post-comment-submit-text);
+    border: none;
+}
+
+.reply-submit-btn:hover:not(:disabled) {
+    background: var(--post-comment-submit-hover);
+}
+
+.reply-submit-btn:disabled {
+    background: #666;
+    cursor: not-allowed;
+}
+
+/* Nested Replies Container */
+.comment-replies {
+    /* No additional padding needed here, as the recursion handles the structure */
+    margin-top: 4px;
+    width: 100%;
+}
+
+/* GLOBAL FIX: Override the problematic SVG transition rule for post page */
+.back-button-icon svg,
+.post-options-icon svg,
+.search-icon-container svg {
+  transition: none !important;
+  animation: none !important;
+}
+/* From Uiverse.io by AlimurtuzaCodes */ 
+.summarize-button {
+  border: none;
+  padding: 6px 12px; /* same padding as .post-action-btn */
+  gap: 6px;
+  width: fit-content; /* shrink to content size like other buttons */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  background: var(--post-action-bg);
+  cursor: pointer;
+  transition: all 200ms ease-in-out;
+  color: var(--post-text);
+  border: 1px solid var(--post-action-border);
+  text-align: left;
+  border-radius: 15px;
+  margin-top: 10px;
+}
+
+.sparkle {
+  fill: #AAAAAA;
+  transition: all 800ms ease;
+}
+
+.summarize-button:hover {
+  color: white;
+  background: linear-gradient(0deg,#ff581c,#ff4500);
+  box-shadow: inset 0px -4px 0px 0px rgba(0, 0, 0, 0.2)
+}
+
+.summarize-button:hover .sparkle {
+  fill: white;
+  transform: scale(1.2);
+} 
+/* Hidden Post Banner */
+.hidden-post-banner {
+  background-color: #fff3cd;
+  border: 1px solid #ffeaa7;
+  border-radius: 4px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  transition: all 0.3s ease;
+}
+
+[data-theme="dark"] .hidden-post-banner {
+  background-color: #332701;
+  border-color: #665600;
+}
+
+.hidden-banner-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hidden-banner-text {
+  color: #856404;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+[data-theme="dark"] .hidden-banner-text {
+  color: #ffd351;
+}
+
+.unhide-button {
+  background: #28a745;
+  color: white;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.unhide-button:hover {
+  background: #218838;
+}
+
+/* Hide button in post actions */
+.post-action-btn.hidden {
+  background-color: #e2e3e5;
+  border-color: #d6d8db;
+}
+
+[data-theme="dark"] .post-action-btn.hidden {
+  background-color: #343a40;
+  border-color: #495057;
+}
