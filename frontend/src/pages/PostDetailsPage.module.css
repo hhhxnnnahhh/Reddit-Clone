@@ -1,0 +1,157 @@
+
+.page {
+  max-width: 740px;
+  margin: 0 auto;
+  padding: 20px 16px;
+  color: #1c1c1c;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Loading / Error */
+.loadingWrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 60vh;
+  gap: 10px;
+  font-size: 14px;
+  color: #787c7e;
+}
+
+.spinner {
+  width: 24px;
+  height: 24px;
+  border: 3px solid #e5e7eb;
+  border-top-color: #ff4500;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.errorBox {
+  text-align: center;
+  margin-top: 80px;
+  font-size: 16px;
+  color: #dc2626;
+}
+
+.errorMessage {
+  color: #dc2626;
+  font-size: 14px;
+  margin: 8px 0;
+}
+
+/* Post card */
+.card {
+  background: #ffffff;
+  border: 1px solid #d7dadd;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.postMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: #787c7e;
+}
+
+.communityLink {
+  font-weight: 700;
+  color: #1c1c1c;
+  text-decoration: none;
+}
+
+.communityLink:hover {
+  text-decoration: underline;
+  color: #ff4500;
+}
+
+.authorLink {
+  color: #787c7e;
+  text-decoration: none;
+}
+
+.authorLink:hover {
+  text-decoration: underline;
+  color: #1c1c1c;
+}
+
+.postTitle {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1c1c1c;
+  margin: 0 0 12px;
+  line-height: 1.4;
+}
+
+.postBody {
+  font-size: 14px;
+  color: #333333;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-bottom: 16px;
+}
+
+/* Action bar */
+.actionBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.actionBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #f6f7f8;
+  border: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: #576f76;
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 20px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.actionBtn:hover {
+  background: #e5e7e8;
+  color: #1c1c1c;
+}
+
+.actionBtn.danger:hover {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.06);
+}
+
+/* Back button */
+.backBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  color: #576f76;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0 0 12px;
+  transition: color 0.15s;
+}
+
+.backBtn:hover {
+  color: #ff4500;
+}
