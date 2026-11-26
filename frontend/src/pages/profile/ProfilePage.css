@@ -1,0 +1,139 @@
+
+.profile-page {
+    width: 100%;
+    padding: 30px;
+    box-sizing: border-box;
+}
+
+.profile-header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding-bottom: 25px;
+    border-bottom: 1px solid var(--border-color, #ddd);
+}
+
+.profile-avatar {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    background-color: #ffb6c8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+    font-weight: bold;
+    color: #8b3450;
+    flex-shrink: 0;
+}
+
+.profile-avatar img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.profile-info h1 {
+    font-size: 28px;
+    margin: 0;
+}
+
+.profile-username {
+    color: var(--muted, #777);
+    margin: 2px 0 10px;
+}
+
+.profile-bio {
+    margin-bottom: 12px;
+}
+
+.profile-stats {
+    display: flex;
+    gap: 20px;
+    font-size: 14px;
+    color: var(--muted, #777);
+}
+
+.profile-stats strong {
+    color: var(--text-color, #333);
+}
+
+.profile-posts {
+    margin-top: 25px;
+}
+
+.profile-posts h2 {
+    font-size: 22px;
+    margin-bottom: 15px;
+}
+
+.profile-post {
+    background-color: var(--surface, white);
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 15px;
+}
+
+.post-community {
+    color: var(--muted, #777);
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+.profile-post h3 {
+    font-size: 20px;
+    margin: 0 0 10px;
+}
+
+.post-content {
+    color: var(--text-color, #333);
+    margin-bottom: 15px;
+}
+
+.post-stats {
+    display: flex;
+    gap: 20px;
+    color: var(--muted, #777);
+    font-size: 13px;
+}
+
+.profile-tabs {
+    display: flex;
+    gap: 25px;
+    margin-top: 25px;
+    border-bottom: 1px solid var(--border-color, #ddd);
+    overflow-x: auto;
+}
+
+.profile-tab {
+    background: none;
+    border: none;
+    padding: 12px 5px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted, #777);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.profile-tab:hover {
+    color: var(--primary, #ff4500);
+}
+
+.profile-tab.active {
+    color: var(--primary, #ff4500);
+    border-bottom: 3px solid var(--primary, #ff4500);
+}
+
+/* page text color */
+.profile-page {
+  color: var(--text-color, #222);
+}
+
+.profile-page h1,
+.profile-page h2,
+.profile-page h3 {
+  color: inherit;
+}

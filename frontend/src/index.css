@@ -16,6 +16,8 @@
   --upvote: #d93a00;
   --downvote: #6a5cff;
   --online: #46d160;
+  --text-color: var(--text);
+  --border-color: var(--border);
 }
 
 .dark {

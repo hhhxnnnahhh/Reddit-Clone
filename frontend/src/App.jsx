@@ -1,13 +1,22 @@
 import { Routes, Route } from 'react-router-dom'
 import Layout from './shared/Layout'
+import RequireAuth from './features/auth/RequireAuth'
+
+// Member A: auth and settings
 import LoginPage from './features/auth/LoginPage'
 import RegisterPage from './features/auth/RegisterPage'
-import RequireAuth from './features/auth/RequireAuth'
-import SettingsPage from './features/settings/SettingsPage'
 import InterestsPage from './features/auth/InterestsPage'
+import SettingsPage from './features/settings/SettingsPage'
 import EditProfilePage from './features/settings/EditProfilePage'
 import EditAvatarPage from './features/settings/EditAvatarPage'
 import DisplayModePage from './features/settings/DisplayModePage'
+
+// Member B: profile, drafts and search
+import ProfilePage from './pages/profile/ProfilePage'
+import DraftsPage from './pages/drafts/DraftsPage'
+import SearchResultsPage from './pages/search/SearchResultsPage'
+import SearchUsersPage from './pages/search/SearchUsersPage'
+import SearchCommunitiesPage from './pages/search/SearchCommunitiesPage'
 
 function HomePlaceholder() {
   return (
@@ -36,10 +45,17 @@ function App() {
       </Route>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePlaceholder />} />
+
+        <Route path="/user/:username" element={<ProfilePage />} />
+        <Route path="/search" element={<SearchResultsPage />} />
+        <Route path="/search/users" element={<SearchUsersPage />} />
+        <Route path="/search/communities" element={<SearchCommunitiesPage />} />
+
         <Route element={<RequireAuth />}>
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/settings/profile" element={<EditProfilePage />} />
           <Route path="/settings/display" element={<DisplayModePage />} />
+          <Route path="/drafts" element={<DraftsPage />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

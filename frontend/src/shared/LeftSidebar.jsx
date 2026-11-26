@@ -7,6 +7,8 @@ import {
   Orbit,
   Gamepad2,
   Plus,
+  Users,
+  Search,
   Settings,
   ChevronUp,
   Menu,
@@ -112,6 +114,21 @@ function LeftSidebar({ open, onToggle }) {
               Start a community
             </NavLink>
           </nav>
+
+          <Section title="Search">
+            <NavLink to="/search/users" className={navLinkClass}>
+              <Users size={20} />
+              Find people
+            </NavLink>
+            <NavLink to="/search/communities" className={navLinkClass}>
+              <Search size={20} />
+              Find communities
+            </NavLink>
+            <NavLink to="/search" end className={navLinkClass}>
+              <Search size={20} />
+              All results
+            </NavLink>
+          </Section>
 
           <Section title="Custom feeds">
             <button type="button" className={rowClass}>

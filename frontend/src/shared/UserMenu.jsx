@@ -72,7 +72,7 @@ function UserMenu() {
         <div className="absolute right-0 top-full mt-2 w-72 overflow-hidden rounded-lg border border-border bg-surface py-2 shadow-lg">
           {user ? (
             <>
-              <Link to={`/u/${user.username}`} onClick={closeMenu} className={itemClass}>
+              <Link to={`/user/${user.username}`} onClick={closeMenu} className={itemClass}>
                 <AvatarWithDot user={user} size={36} />
                 <span>
                   <span className="block font-medium">View Profile</span>
