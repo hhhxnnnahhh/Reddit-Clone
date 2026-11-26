@@ -1,18 +1,81 @@
+import { Routes, Route, useParams } from 'react-router-dom'
+import Layout from './shared/Layout'
+import RequireAuth from './features/auth/RequireAuth'
 
-import PostDetailPage from "./pages/PostDetailPage";
+// Pair 1, Member A: auth and settings
+import LoginPage from './features/auth/LoginPage'
+import RegisterPage from './features/auth/RegisterPage'
+import InterestsPage from './features/auth/InterestsPage'
+import SettingsPage from './features/settings/SettingsPage'
+import EditProfilePage from './features/settings/EditProfilePage'
+import EditAvatarPage from './features/settings/EditAvatarPage'
+import DisplayModePage from './features/settings/DisplayModePage'
 
-function App() {
-  const testUser = {
-    _id: "user-1",
-    username: "testuser",
-  };
+// Pair 1, Member B: profile, drafts and search
+import ProfilePage from './pages/profile/ProfilePage'
+import DraftsPage from './pages/drafts/DraftsPage'
+import SearchResultsPage from './pages/search/SearchResultsPage'
+import SearchUsersPage from './pages/search/SearchUsersPage'
+import SearchCommunitiesPage from './pages/search/SearchCommunitiesPage'
 
+// Pair 3: post details
+import PostDetailPage from './pages/PostDetailPage'
+
+function HomePlaceholder() {
   return (
-    <PostDetailPage
-      postId="post-1"
-      currentUser={testUser}
-    />
-  );
+    <div className="rounded border border-border bg-surface p-4">
+      Home feed goes here.
+    </div>
+  )
 }
 
-export default App;
+function NotFound() {
+  return (
+    <div className="rounded border border-border bg-surface p-4">
+      This page has not been built yet.
+    </div>
+  )
+}
+
+// PostDetailPage needs the post id and the current user as props
+function PostDetailRoute() {
+  const { postId } = useParams()
+  const testUser = {
+    _id: 'user-1',
+    username: 'testuser',
+  }
+
+  return <PostDetailPage postId={postId} currentUser={testUser} />
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route element={<RequireAuth />}>
+        <Route path="/onboarding/interests" element={<InterestsPage />} />
+        <Route path="/avatar" element={<EditAvatarPage />} />
+      </Route>
+      <Route element={<Layout />}>
+        <Route path="/" element={<HomePlaceholder />} />
+        <Route path="/post/:postId" element={<PostDetailRoute />} />
+
+        <Route path="/user/:username" element={<ProfilePage />} />
+        <Route path="/search" element={<SearchResultsPage />} />
+        <Route path="/search/users" element={<SearchUsersPage />} />
+        <Route path="/search/communities" element={<SearchCommunitiesPage />} />
+
+        <Route element={<RequireAuth />}>
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/settings/profile" element={<EditProfilePage />} />
+          <Route path="/settings/display" element={<DisplayModePage />} />
+          <Route path="/drafts" element={<DraftsPage />} />
+        </Route>
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  )
+}
+
+export default App
