@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Shirt, FileText, Moon, LogOut, Settings } from 'lucide-react'
+import { Bookmark, EyeOff, Shirt, FileText, Moon, LogOut, Settings } from 'lucide-react'
 import Avatar from './Avatar'
 import { useTheme } from './ThemeContext'
 import { useAuth } from '../features/auth/AuthContext'
@@ -86,6 +86,14 @@ function UserMenu() {
               <Link to="/drafts" onClick={closeMenu} className={itemClass}>
                 <FileText size={20} />
                 Drafts
+              </Link>
+              <Link to="/saved" onClick={closeMenu} className={itemClass}>
+                <Bookmark size={20} />
+                Saved
+              </Link>
+              <Link to="/hidden" onClick={closeMenu} className={itemClass}>
+                <EyeOff size={20} />
+                Hidden
               </Link>
               {displayModeRow}
               <button onClick={handleLogout} className={itemClass}>

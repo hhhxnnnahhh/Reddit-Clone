@@ -20,14 +20,10 @@ import SearchCommunitiesPage from './pages/search/SearchCommunitiesPage'
 
 // Pair 3: post details
 import PostDetailPage from './pages/PostDetailPage'
-
-function HomePlaceholder() {
-  return (
-    <div className="rounded border border-border bg-surface p-4">
-      Home feed goes here.
-    </div>
-  )
-}
+import PostFeedPage from './features/posts/PostFeedPage'
+import PostEditorPage from './features/posts/PostEditorPage'
+import { useAuth } from './features/auth/AuthContext'
+import { postAccountId } from './services/postStore'
 
 function NotFound() {
   return (
@@ -40,12 +36,10 @@ function NotFound() {
 // PostDetailPage needs the post id and the current user as props
 function PostDetailRoute() {
   const { postId } = useParams()
-  const testUser = {
-    _id: 'user-1',
-    username: 'testuser',
-  }
+  const { user } = useAuth()
+  const currentUser = user ? { _id: postAccountId(user), username: user.username } : null
 
-  return <PostDetailPage postId={postId} currentUser={testUser} />
+  return <PostDetailPage key={`${postId}:${currentUser?._id}`} postId={postId} currentUser={currentUser} />
 }
 
 function App() {
@@ -58,7 +52,7 @@ function App() {
         <Route path="/avatar" element={<EditAvatarPage />} />
       </Route>
       <Route element={<Layout />}>
-        <Route path="/" element={<HomePlaceholder />} />
+        <Route path="/" element={<PostFeedPage />} />
         <Route path="/post/:postId" element={<PostDetailRoute />} />
 
         <Route path="/user/:username" element={<ProfilePage />} />
@@ -71,6 +65,10 @@ function App() {
           <Route path="/settings/profile" element={<EditProfilePage />} />
           <Route path="/settings/display" element={<DisplayModePage />} />
           <Route path="/drafts" element={<DraftsPage />} />
+          <Route path="/submit" element={<PostEditorPage />} />
+          <Route path="/post/:postId/edit" element={<PostEditorPage />} />
+          <Route path="/saved" element={<PostFeedPage list="saved" />} />
+          <Route path="/hidden" element={<PostFeedPage list="hidden" />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

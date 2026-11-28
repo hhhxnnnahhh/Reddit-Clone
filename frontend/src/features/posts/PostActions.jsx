@@ -1,0 +1,63 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Bookmark, Eye, EyeOff, Pencil, Trash2 } from 'lucide-react'
+import { deletePost, postAccountId, toggleHiddenPost, toggleSavedPost } from '../../services/postStore'
+
+const actionClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-surface-hover'
+
+export default function PostActions({ post, user, account, onDelete }) {
+  const [error, setError] = useState('')
+  const saved = account.saved.includes(post.id)
+  const hidden = account.hidden.includes(post.id)
+  const ownPost = post.authorId === postAccountId(user)
+  const VisibilityIcon = hidden ? Eye : EyeOff
+
+  function run(action) {
+    setError('')
+    try {
+      action(user, post.id)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  if (!user) {
+    return <Link className={actionClass} to="/login">Log in to save or hide</Link>
+  }
+
+  return (
+    <div>
+      <div className="flex flex-wrap gap-1">
+        <button type="button" className={actionClass} onClick={() => run(toggleSavedPost)}>
+          <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
+          {saved ? 'Unsave' : 'Save'}
+        </button>
+        <button type="button" className={actionClass} onClick={() => run(toggleHiddenPost)}>
+          <VisibilityIcon size={16} />
+          {hidden ? 'Unhide' : 'Hide'}
+        </button>
+        {ownPost && (
+          <>
+            <Link className={actionClass} to={`/post/${post.id}/edit`}>
+              <Pencil size={16} /> Edit
+            </Link>
+            <button
+              type="button"
+              className={actionClass}
+              onClick={() => {
+                if (!window.confirm('Delete this post?')) return
+                run((currentUser, postId) => {
+                  deletePost(currentUser, postId)
+                  onDelete?.()
+                })
+              }}
+            >
+              <Trash2 size={16} /> Delete
+            </button>
+          </>
+        )}
+      </div>
+      {error && <p role="alert" className="mt-2 text-sm text-muted">{error}</p>}
+    </div>
+  )
+}

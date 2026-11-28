@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { mockUsers } from '../../data/mockUsers';
-import { mockPosts } from '../../data/mockPosts';
+import PostCard from '../../features/posts/PostCard';
+import { usePosts } from '../../features/posts/usePosts';
+import { postAccountId } from '../../services/postStore';
 import { mockComments } from '../../data/mockComments';
 import {
-  mockSavedPosts,
-  mockHiddenPosts,
   mockUpvotedPosts,
   mockDownvotedPosts,
   mockHistory,
@@ -41,6 +41,7 @@ function findUser(username) {
 function ProfilePage() {
   const { username } = useParams();
   const user = findUser(username);
+  const { posts, account, user: signedInUser } = usePosts();
   const [activeTab, setActiveTab] = useState('Overview');
 
   if (!user) {
@@ -52,41 +53,32 @@ function ProfilePage() {
     );
   }
 
+  const isOwnProfile = user.id === postAccountId(signedInUser);
   const tabs = [
     'Overview',
     'Posts',
     'Comments',
-    'Saved',
-    'Hidden',
+    ...(isOwnProfile ? ['Saved', 'Hidden'] : []),
     'Upvoted',
     'Downvoted',
     'History',
   ];
 
-  const userPosts = mockPosts.filter((post) => post.authorId === user.id);
+  const userPosts = posts.filter((post) => post.authorId === user.id);
   const userComments = mockComments.filter(
     (comment) => comment.authorId === user.id
   );
 
-  const savedPosts = mockPosts.filter((post) =>
-    mockSavedPosts.some(
-      (item) => item.userId === user.id && item.postId === post.id
-    )
-  );
+  const savedPosts = posts.filter(({ id }) => account.saved.includes(id));
+  const hiddenPosts = posts.filter(({ id }) => account.hidden.includes(id));
 
-  const hiddenPosts = mockPosts.filter((post) =>
-    mockHiddenPosts.some(
-      (item) => item.userId === user.id && item.postId === post.id
-    )
-  );
-
-  const upvotedPosts = mockPosts.filter((post) =>
+  const upvotedPosts = posts.filter((post) =>
     mockUpvotedPosts.some(
       (item) => item.userId === user.id && item.postId === post.id
     )
   );
 
-  const downvotedPosts = mockPosts.filter((post) =>
+  const downvotedPosts = posts.filter((post) =>
     mockDownvotedPosts.some(
       (item) => item.userId === user.id && item.postId === post.id
     )
@@ -95,7 +87,7 @@ function ProfilePage() {
   const historyPosts = mockHistory
     .filter((item) => item.userId === user.id)
     .map((item) => ({
-      ...mockPosts.find((post) => post.id === item.postId),
+      ...posts.find((post) => post.id === item.postId),
       viewedAt: item.viewedAt,
     }))
     .filter((post) => post.id);
@@ -140,7 +132,7 @@ function ProfilePage() {
       </div>
 
       {/* Tab Content */}
-      <div className="profile-content">
+      <div className="profile-content [&_article]:mb-3">
         {activeTab === 'Overview' && (
           <div>
             <h2>Overview</h2>
@@ -148,15 +140,7 @@ function ProfilePage() {
             <h3>Posts</h3>
             {userPosts.length > 0 ? (
               userPosts.map((post) => (
-                <div className="profile-post" key={post.id}>
-                  <p className="post-community">{post.community}</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.content}</p>
-                  <div className="post-stats">
-                    <span>⬆ {post.upvotes} Upvotes</span>
-                    <span>💬 {post.commentsCount} Comments</span>
-                  </div>
-                </div>
+                <PostCard key={post.id} post={post} user={signedInUser} account={account} />
               ))
             ) : (
               <p>No posts yet.</p>
@@ -180,15 +164,7 @@ function ProfilePage() {
             <h2>Posts</h2>
             {userPosts.length > 0 ? (
               userPosts.map((post) => (
-                <div className="profile-post" key={post.id}>
-                  <p className="post-community">{post.community}</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.content}</p>
-                  <div className="post-stats">
-                    <span>⬆ {post.upvotes} Upvotes</span>
-                    <span>💬 {post.commentsCount} Comments</span>
-                  </div>
-                </div>
+                <PostCard key={post.id} post={post} user={signedInUser} account={account} />
               ))
             ) : (
               <p>No posts yet.</p>
@@ -212,16 +188,12 @@ function ProfilePage() {
         )}
 
         {/* Saved Tab */}
-        {activeTab === 'Saved' && (
+        {isOwnProfile && activeTab === 'Saved' && (
           <div>
             <h2>Saved</h2>
             {savedPosts.length > 0 ? (
               savedPosts.map((post) => (
-                <div className="profile-post" key={post.id}>
-                  <p className="post-community">{post.community}</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.content}</p>
-                </div>
+                <PostCard key={post.id} post={post} user={signedInUser} account={account} />
               ))
             ) : (
               <p>No saved posts yet.</p>
@@ -230,16 +202,12 @@ function ProfilePage() {
         )}
 
         {/* Hidden Tab */}
-        {activeTab === 'Hidden' && (
+        {isOwnProfile && activeTab === 'Hidden' && (
           <div>
             <h2>Hidden</h2>
             {hiddenPosts.length > 0 ? (
               hiddenPosts.map((post) => (
-                <div className="profile-post" key={post.id}>
-                  <p className="post-community">{post.community}</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.content}</p>
-                </div>
+                <PostCard key={post.id} post={post} user={signedInUser} account={account} />
               ))
             ) : (
               <p>No hidden posts.</p>
@@ -253,11 +221,7 @@ function ProfilePage() {
             <h2>Upvoted</h2>
             {upvotedPosts.length > 0 ? (
               upvotedPosts.map((post) => (
-                <div className="profile-post" key={post.id}>
-                  <p className="post-community">{post.community}</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.content}</p>
-                </div>
+                <PostCard key={post.id} post={post} user={signedInUser} account={account} />
               ))
             ) : (
               <p>No upvoted posts yet.</p>
@@ -271,11 +235,7 @@ function ProfilePage() {
             <h2>Downvoted</h2>
             {downvotedPosts.length > 0 ? (
               downvotedPosts.map((post) => (
-                <div className="profile-post" key={post.id}>
-                  <p className="post-community">{post.community}</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.content}</p>
-                </div>
+                <PostCard key={post.id} post={post} user={signedInUser} account={account} />
               ))
             ) : (
               <p>No downvoted posts yet.</p>
@@ -289,10 +249,8 @@ function ProfilePage() {
             <h2>History</h2>
             {historyPosts.length > 0 ? (
               historyPosts.map((post) => (
-                <div className="profile-post" key={post.id}>
-                  <p className="post-community">{post.community}</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.content}</p>
+                <div key={post.id}>
+                  <PostCard post={post} user={signedInUser} account={account} />
                   <p className="post-community">Viewed on: {post.viewedAt}</p>
                 </div>
               ))

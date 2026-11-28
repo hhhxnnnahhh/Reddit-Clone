@@ -1,5 +1,8 @@
 
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import PostActions from "../features/posts/PostActions";
+import { usePosts } from "../features/posts/usePosts";
 
 // Temporary mock service for frontend testing
 import { getPostById } from "../services/mockPostService";
@@ -38,6 +41,8 @@ export default function PostDetailPage({
   currentUser = null,
   onBack,
 }) {
+  const navigate = useNavigate();
+  const { user, account } = usePosts();
   // Post data
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -202,6 +207,7 @@ export default function PostDetailPage({
           >
             💬 {post.commentCount ?? 0} Comments
           </button>
+          <PostActions post={post} user={user} account={account} onDelete={() => navigate("/", { replace: true })} />
         </div>
       </article>
 

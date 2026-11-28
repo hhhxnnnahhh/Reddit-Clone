@@ -1,4 +1,6 @@
 // Mock comment service for testing purposes
+import { getSavedUser } from '../features/auth/authStorage'
+import { postAccountId } from './postStore'
 
 const mockComments = [
   {
@@ -60,6 +62,8 @@ export async function createComment(
   content,
   parentCommentId = null
 ) {
+  const user = getSavedUser();
+  if (!user) throw new Error("Log in to comment.");
   await delay();
 
   const newComment = {
@@ -67,8 +71,8 @@ export async function createComment(
     postId,
     content,
     author: {
-      _id: "user-1",
-      username: "testuser",
+      _id: postAccountId(user),
+      username: user.username,
     },
     parentCommentId,
     createdAt: new Date().toISOString(),

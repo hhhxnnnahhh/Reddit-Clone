@@ -1,67 +1,33 @@
-// Mock post service for testing purposes
-
-const mockPosts = [
-  {
-    _id: "post-1",
-    title: "What are your favorite programming languages?",
-    content:
-      "I'm currently learning web development and would love to hear which programming languages you enjoy using and why.",
-    author: {
-      _id: "user-1",
-      username: "testuser",
-    },
-    community: {
-      name: "programming",
-    },
-    createdAt: new Date().toISOString(),
-    edited: false,
-    score: 12,
-    userVote: 0,
-    commentCount: 3,
-  },
-];
+import { getSavedUser } from '../features/auth/authStorage'
+import { getPostAccount, getPostSnapshot, readPostData, setPostVote } from './postStore'
 
 export async function getPostById(postId) {
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  const data = readPostData(getPostSnapshot())
+  const post = data.posts.find(({ id }) => id === postId)
+  if (!post) throw new Error('Post not found.')
 
-  const post = mockPosts.find((post) => post._id === postId);
-
-  if (!post) {
-    throw new Error("Post not found.");
+  return {
+    ...post,
+    _id: post.id,
+    author: { _id: post.authorId, username: post.authorName },
+    community: { name: post.community.replace(/^r\//, '') },
+    score: post.upvotes,
+    userVote: getPostAccount(data, getSavedUser()).votes[post.id] ?? 0,
+    commentCount: post.commentsCount,
   }
-
-  return { ...post };
 }
 
 export async function votePost(postId, value) {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-
-  const post = mockPosts.find((post) => post._id === postId);
-
-  if (!post) {
-    throw new Error("Post not found.");
-  }
-
-  post.score += value - post.userVote;
-  post.userVote = value;
-
-  return {
-    score: post.score,
-    userVote: post.userVote,
-  };
+  return setPostVote(getSavedUser(), postId, value)
 }
 
 export async function summarizePost(postId) {
-  await new Promise((resolve) => setTimeout(resolve, 1200));
-
-  const post = mockPosts.find((post) => post._id === postId);
-
-  if (!post) {
-    throw new Error("Post not found.");
+  const post = await getPostById(postId)
+  if (postId === 'post-1') {
+    return {
+      summary: 'This post asks the programming community to share their favorite programming languages and explain why they enjoy using them.',
+    }
   }
-
-  return {
-    summary:
-      "This post asks the programming community to share their favorite programming languages and explain why they enjoy using them.",
-  };
+  const text = post.content || post.title
+  return { summary: text.length > 240 ? `${text.slice(0, 237)}…` : text }
 }
