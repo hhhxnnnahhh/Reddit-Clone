@@ -12,17 +12,13 @@ import {
   Settings,
   ChevronUp,
   Menu,
-  Info,
   Megaphone,
-  Hexagon,
-  ChartPie,
-  CircleHelp,
   BookOpen,
-  Briefcase,
   Mic,
-  Rocket,
-  Accessibility,
+  List,
 } from 'lucide-react'
+import { usePosts } from '../features/posts/usePosts'
+import { communityPath } from '../services/postStore'
 
 const mainLinks = [
   { to: '/', label: 'Home', icon: House },
@@ -33,22 +29,8 @@ const mainLinks = [
 ]
 
 const resources = [
-  { label: 'About Reddit', icon: Info },
-  { label: 'Advertise', icon: Megaphone },
-  { label: 'Developer Platform', icon: Hexagon },
-  { label: 'Reddit Pro', icon: ChartPie, badge: 'BETA' },
-  { label: 'Help', icon: CircleHelp },
-  { label: 'Blog', icon: BookOpen },
-  { label: 'Careers', icon: Briefcase },
   { label: 'Press', icon: Mic, href: 'https://www.redditinc.com/press' },
-  { label: 'Best of Reddit', icon: Rocket },
-]
-
-const policies = [
-  { label: 'Reddit Rules', icon: BookOpen },
-  { label: 'Privacy Policy', icon: BookOpen },
   { label: 'User Agreement', icon: BookOpen, href: 'https://www.redditinc.com/policies/user-agreement' },
-  { label: 'Accessibility', icon: Accessibility },
 ]
 
 const rowClass = 'flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-sm hover:bg-surface-hover'
@@ -75,29 +57,21 @@ function Section({ title, children }) {
 }
 
 function ResourceRow({ item }) {
-  const content = (
-    <>
+  return (
+    <a href={item.href} target="_blank" rel="noreferrer" className={rowClass}>
       <item.icon size={20} />
       <span>{item.label}</span>
-      {item.badge && <span className="text-xs font-bold text-primary">{item.badge}</span>}
-    </>
-  )
-
-  if (item.href) {
-    return (
-      <a href={item.href} target="_blank" rel="noreferrer" className={rowClass}>
-        {content}
-      </a>
-    )
-  }
-  return (
-    <button type="button" className={rowClass}>
-      {content}
-    </button>
+    </a>
   )
 }
 
 function LeftSidebar({ open, onToggle }) {
+  const { account, communities } = usePosts()
+  const recent = account.recentCommunities.flatMap((id) => {
+    const community = communities.find((item) => item.id === id)
+    return community ? [community] : []
+  })
+
   return (
     <div className="relative hidden shrink-0 lg:block">
       {open && (
@@ -131,14 +105,23 @@ function LeftSidebar({ open, onToggle }) {
           </Section>
 
           <Section title="Custom feeds">
-            <button type="button" className={rowClass}>
+            <NavLink to="/feeds?new=1" className={rowClass}>
               <Plus size={20} />
               Create Custom Feed
-            </button>
+            </NavLink>
+            {account.customFeeds.map(({ id, name }) => (
+              <NavLink key={id} to={`/feeds?feed=${id}`} className={rowClass}>
+                <List size={20} />
+                {name}
+              </NavLink>
+            ))}
           </Section>
 
           <Section title="Recent">
-            <p className="px-4 py-2 text-sm text-muted">No recent communities yet.</p>
+            {recent.map(({ id, name }) => (
+              <NavLink key={id} to={communityPath(name)} className={navLinkClass}>r/{name}</NavLink>
+            ))}
+            {!recent.length && <p className="px-4 py-2 text-sm text-muted">No recent communities yet.</p>}
           </Section>
 
           <Section title="Communities">
@@ -149,16 +132,14 @@ function LeftSidebar({ open, onToggle }) {
           </Section>
 
           <Section title="Resources">
+            <NavLink to="/advertise" className={navLinkClass}>
+              <Megaphone size={20} />
+              Advertise
+            </NavLink>
             {resources.map((item) => (
               <ResourceRow key={item.label} item={item} />
             ))}
           </Section>
-
-          <div className="border-t border-border py-2">
-            {policies.map((item) => (
-              <ResourceRow key={item.label} item={item} />
-            ))}
-          </div>
 
           <p className="px-4 pb-4 pt-2 text-xs text-muted">
             Reddit Clone © 2026. All rights reserved.

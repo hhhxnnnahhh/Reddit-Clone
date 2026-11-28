@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { MessageCircle, SquarePlus, Bell } from 'lucide-react'
-import { useAuth } from '../features/auth/AuthContext'
+import { usePosts } from '../features/posts/usePosts'
 import UserMenu from './UserMenu'
 
 const iconButtonClass = 'hidden h-10 w-10 items-center justify-center rounded-full hover:bg-surface-hover sm:flex'
@@ -9,7 +9,8 @@ const iconButtonClass = 'hidden h-10 w-10 items-center justify-center rounded-fu
 function Navbar() {
   const [query, setQuery] = useState('')
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, account } = usePosts()
+  const unreadCount = account.notifications.filter(({ read }) => !read).length
 
   function handleSearch(e) {
     e.preventDefault()
@@ -42,14 +43,14 @@ function Navbar() {
       <div className="flex items-center gap-1">
         {user ? (
           <>
-            <button type="button" aria-label="Advertise" className={iconButtonClass}>
+            <Link to="/advertise" aria-label="Advertise" className={iconButtonClass}>
               <span className="flex h-5 w-6 items-center justify-center rounded-md border-2 border-current text-[9px] font-bold">
                 AD
               </span>
-            </button>
-            <button type="button" aria-label="Chat" className={iconButtonClass}>
+            </Link>
+            <Link to="/chat" aria-label="Chat" className={iconButtonClass}>
               <MessageCircle size={22} />
-            </button>
+            </Link>
             <Link
               to="/submit"
               aria-label="Create post"
@@ -58,9 +59,10 @@ function Navbar() {
               <SquarePlus size={22} />
               <span className="hidden sm:inline">Create</span>
             </Link>
-            <button type="button" aria-label="Notifications" className={iconButtonClass}>
+            <Link to="/notifications" aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'} className={`relative ${iconButtonClass}`}>
               <Bell size={22} />
-            </button>
+              {unreadCount > 0 && <span className="absolute right-1 top-0.5 rounded-full bg-primary px-1.5 text-xs text-white">{unreadCount}</span>}
+            </Link>
           </>
         ) : (
           <Link

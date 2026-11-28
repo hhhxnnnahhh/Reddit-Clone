@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { users, publicUser, saveUsers } from '../db'
+import { mockUsers } from '../../data/mockUsers'
 
 function makeResponse(user) {
   return {
@@ -26,7 +27,7 @@ export const authHandlers = [
     if (users.some((u) => u.email === email)) {
       errors.email = 'This email is already registered'
     }
-    if (users.some((u) => u.username === username)) {
+    if ([...users, ...mockUsers].some((u) => u.username.toLowerCase() === username.toLowerCase())) {
       errors.username = 'This username is taken'
     }
     if (Object.keys(errors).length > 0) {

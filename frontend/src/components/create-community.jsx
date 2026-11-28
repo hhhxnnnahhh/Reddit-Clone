@@ -17,7 +17,7 @@ function CreateCommunityPopup({ onClose, onCreate }) {
   const [step, setStep] = useState(1);
   const allTopics = [
     "Technology", "Gaming", "Art", "Music", "Movies", "Coding", 
-    "Cooking", "Books", "Travel", "Fitness", "Fashion", "Science",
+    "Cooking", "Books", "Travel", "Fitness", "Fashion", "Science", "News",
   ];
   const [search, setSearch] = useState("");
   const [selectedTopics, setSelectedTopics] = useState([]);

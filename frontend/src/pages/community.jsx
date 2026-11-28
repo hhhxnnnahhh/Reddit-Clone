@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PostList from '../features/posts/PostList'
 import { usePosts } from '../features/posts/usePosts'
 import { CommunityMembership } from '../features/communities/CommunityCard'
-import { postAccountId } from '../services/postStore'
+import { postAccountId, recordCommunityVisit } from '../services/postStore'
 
 const buttonClass = 'inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-sm font-semibold hover:bg-surface-hover'
 
@@ -43,6 +43,17 @@ export default function Community() {
   const { name } = useParams()
   const { posts, communities, account, user } = usePosts()
   const community = communities.find((item) => item.name.toLowerCase() === name.toLowerCase())
+  const communityId = community?.id
+
+  useEffect(() => {
+    if (user && communityId) {
+      try {
+        recordCommunityVisit(user, communityId)
+      } catch (error) {
+        console.error('Could not record the community visit:', error)
+      }
+    }
+  }, [user, communityId])
 
   if (!community) return <p role="alert">Community not found.</p>
 

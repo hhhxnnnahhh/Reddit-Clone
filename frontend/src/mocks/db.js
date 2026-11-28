@@ -31,3 +31,17 @@ export function publicUser(user) {
     interests: user.interests,
   }
 }
+
+export function listMockProfiles() {
+  const saved = localStorage.getItem('mockUsers')
+  const entries = saved ? JSON.parse(saved) : seedUsers
+  return entries.map(({ id, username, displayName, bio, avatarUrl }) => ({
+    id: `me-${id}`,
+    username,
+    displayName: displayName || username,
+    bio,
+    avatar: avatarUrl,
+    karma: 0,
+    cakeDay: 'Just joined',
+  }))
+}

@@ -33,7 +33,9 @@ const seedPosts = [
 const seedCommunities = [
   ...mockCommunities.map((community) => ({
     ...community,
-    topics: community.name === 'students' ? ['General'] : ['Technology', 'Coding'],
+    topics: community.name === 'students'
+      ? ['General', 'News']
+      : ['Technology', 'Coding', ...(community.name === 'webdev' ? ['News'] : [])],
     moderatorId: community.name === 'programming' ? 'me-1' : null,
   })),
   ...['learnprogramming', 'reactjs'].map((name) => ({
@@ -81,8 +83,14 @@ export function readPostData(snapshot) {
   return {
     posts: posts.map((post) => ({ ...post, commentsCount: counts.get(post.id) ?? 0 })),
     accounts: data?.accounts ?? seedAccounts(),
-    communities: data?.communities ?? seedCommunities,
+    communities: (data?.communities ?? seedCommunities).map((community) => {
+      const seed = seedCommunities.find(({ id }) => id === community.id)
+      return seed?.topics.includes('News')
+        ? { ...community, topics: [...new Set([...community.topics, 'News'])] }
+        : community
+    }),
     comments,
+    messages: data?.messages ?? [],
   }
 }
 
@@ -91,10 +99,14 @@ export function getPostSnapshot() {
 }
 
 export function getPostAccount(data, user) {
-  return { saved: [], hidden: [], drafts: [], votes: {}, joined: [], history: [], ...data.accounts[postAccountId(user)] }
+  return {
+    saved: [], hidden: [], drafts: [], votes: {}, joined: [], history: [],
+    recentCommunities: [], customFeeds: [], notifications: [], adDraft: null,
+    ...data.accounts[postAccountId(user)],
+  }
 }
 
-function updatePostData(user, update) {
+export function updatePostData(user, update) {
   const authorId = postAccountId(user)
   if (!authorId) throw new Error('Log in to manage posts.')
 
@@ -192,10 +204,11 @@ export function deletePost(user, postId, asModerator = false) {
     data.posts = data.posts.filter(({ id }) => id !== postId)
     data.comments = data.comments.filter((comment) => comment.postId !== postId)
     for (const entry of Object.values(data.accounts)) {
-      entry.saved = entry.saved.filter((id) => id !== postId)
-      entry.hidden = entry.hidden.filter((id) => id !== postId)
+      entry.saved = entry.saved?.filter((id) => id !== postId)
+      entry.hidden = entry.hidden?.filter((id) => id !== postId)
       entry.history = entry.history?.filter(({ id }) => id !== postId)
-      delete entry.votes[postId]
+      if (entry.votes) delete entry.votes[postId]
+      entry.notifications = entry.notifications?.filter(({ to }) => to !== `/post/${postId}`)
     }
   })
 }
@@ -272,11 +285,26 @@ export function toggleCommunityMembership(user, communityId) {
 
 export function recordPostView(user, postId) {
   updatePostData(user, (data, account) => {
-    if (!data.posts.some(({ id }) => id === postId)) return
+    const post = data.posts.find(({ id }) => id === postId)
+    if (!post) return
     account.history = [
       { id: postId, viewedAt: new Date().toISOString() },
       ...account.history.filter(({ id }) => id !== postId),
     ].slice(0, 100)
+    const community = data.communities.find(({ name }) => post.community === `r/${name}`)
+    if (community) rememberCommunity(account, community.id)
+  })
+}
+
+function rememberCommunity(account, communityId) {
+  account.recentCommunities = [
+    communityId, ...account.recentCommunities.filter((id) => id !== communityId),
+  ].slice(0, 5)
+}
+
+export function recordCommunityVisit(user, communityId) {
+  updatePostData(user, (data, account) => {
+    if (data.communities.some(({ id }) => id === communityId)) rememberCommunity(account, communityId)
   })
 }
 
@@ -294,6 +322,25 @@ export function updatePostComments(user, postId, update) {
     const thread = data.comments.filter((comment) => comment.postId === postId)
     const { comments, changed } = update(thread, community?.moderatorId === authorId)
     data.comments = [...data.comments.filter((comment) => comment.postId !== postId), ...comments]
+    if (!thread.some(({ _id }) => _id === changed._id)) {
+      const parent = thread.find(({ _id }) => _id === changed.parentCommentId)
+      const recipient = parent?.author._id ?? post.authorId
+      if (recipient !== authorId && recipient.startsWith('me-')) {
+        addNotification(data, recipient, {
+          message: parent ? `u/${user.username} replied to your comment` : `u/${user.username} commented on your post`,
+          to: `/post/${postId}`,
+        })
+      }
+    }
     return changed
   })
+}
+
+export function addNotification(data, recipientId, fields) {
+  const account = data.accounts[recipientId] ?? {}
+  account.notifications = [
+    { id: crypto.randomUUID(), ...fields, createdAt: new Date().toISOString(), read: false },
+    ...(account.notifications ?? []),
+  ].slice(0, 100)
+  data.accounts[recipientId] = account
 }

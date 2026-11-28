@@ -28,6 +28,7 @@ export function usePosts() {
     posts: data.posts,
     communities: data.communities,
     comments: data.comments,
+    messages: data.messages,
     account: getPostAccount(data, user),
     user,
   }

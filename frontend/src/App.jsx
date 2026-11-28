@@ -1,4 +1,4 @@
-import { Navigate, Routes, Route, useParams } from 'react-router-dom'
+import { Link, Navigate, Routes, Route, useParams } from 'react-router-dom'
 import Layout from './shared/Layout'
 import RequireAuth from './features/auth/RequireAuth'
 
@@ -27,11 +27,17 @@ import { postAccountId } from './services/postStore'
 import Explore from './pages/Explore'
 import Community from './pages/community'
 import CreateCommunityPopup from './components/create-community'
+import AdvertisePage from './pages/AdvertisePage'
+import ChatPage from './pages/ChatPage'
+import CustomFeedsPage from './pages/CustomFeedsPage'
+import GamesPage from './pages/GamesPage'
+import NotificationsPage from './pages/NotificationsPage'
 
 function NotFound() {
   return (
     <div className="rounded border border-border bg-surface p-4">
-      This page has not been built yet.
+      <h1 className="font-semibold">Page not found</h1>
+      <Link className="mt-2 inline-block text-link hover:underline" to="/">Back to Home</Link>
     </div>
   )
 }
@@ -61,6 +67,9 @@ function App() {
       </Route>
       <Route element={<Layout />}>
         <Route path="/" element={<PostFeedPage />} />
+        <Route path="/popular" element={<PostFeedPage list="popular" />} />
+        <Route path="/news" element={<PostFeedPage list="news" />} />
+        <Route path="/games" element={<GamesPage />} />
         <Route path="/post/:postId" element={<PostDetailRoute />} />
         <Route path="/communities" element={<Explore />} />
         <Route path="/explore" element={<Navigate to="/communities" replace />} />
@@ -74,6 +83,10 @@ function App() {
 
         <Route element={<RequireAuth />}>
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/advertise" element={<AdvertisePage />} />
+          <Route path="/chat" element={<ChatPage />} />
+          <Route path="/feeds" element={<CustomFeedsPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/communities/create" element={<CreateCommunityPopup />} />
           <Route path="/create-community" element={<Navigate to="/communities/create" replace />} />
           <Route path="/settings/profile" element={<EditProfilePage />} />
