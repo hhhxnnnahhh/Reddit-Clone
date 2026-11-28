@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Bookmark, EyeOff, Shirt, FileText, Moon, LogOut, Settings } from 'lucide-react'
+import { Bookmark, EyeOff, Shirt, FileText, Moon, LogOut, Settings, Orbit } from 'lucide-react'
 import Avatar from './Avatar'
 import { useTheme } from './ThemeContext'
 import { useAuth } from '../features/auth/AuthContext'
@@ -70,6 +70,10 @@ function UserMenu() {
 
       {open && (
         <div className="absolute right-0 top-full mt-2 w-72 overflow-hidden rounded-lg border border-border bg-surface py-2 shadow-lg">
+          <Link to="/communities" onClick={closeMenu} className={itemClass}>
+            <Orbit size={20} />
+            Explore Communities
+          </Link>
           {user ? (
             <>
               <Link to={`/user/${user.username}`} onClick={closeMenu} className={itemClass}>

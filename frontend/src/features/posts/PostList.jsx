@@ -5,7 +5,7 @@ import PostCard from './PostCard'
 
 const controlClass = 'min-h-9 rounded-lg border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-hover disabled:opacity-45'
 
-export default function PostList({ posts, account, user, empty, pageSize = 5 }) {
+export default function PostList({ posts, account, user, empty, pageSize = 5, allowModeration }) {
   const sortId = useId()
   const [params, setParams] = useSearchParams()
   const sort = params.get('sort') === 'top' ? 'top' : 'new'
@@ -39,7 +39,7 @@ export default function PostList({ posts, account, user, empty, pageSize = 5 }) 
         </select>
       </div>
       <div className="space-y-3">
-        {pagePosts.map((post) => <PostCard key={post.id} post={post} account={account} user={user} />)}
+        {pagePosts.map((post) => <PostCard key={post.id} post={post} account={account} user={user} allowModeration={allowModeration} />)}
         {!pagePosts.length && <p className="rounded-xl border border-border p-5 text-muted">{empty}</p>}
       </div>
       {totalPages > 1 && (

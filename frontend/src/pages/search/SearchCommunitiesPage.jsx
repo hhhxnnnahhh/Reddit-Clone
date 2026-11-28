@@ -1,16 +1,19 @@
 
 import { useState } from 'react';
-import { mockCommunities } from '../../data/mockCommunities';
+import CommunityCard from '../../features/communities/CommunityCard';
+import { usePosts } from '../../features/posts/usePosts';
 import './SearchCommunitiesPage.css';
 
 function SearchCommunitiesPage() {
   const [searchTerm, setSearchTerm] = useState('');
 
   // Filter communities based on name or description
-  const filteredCommunities = mockCommunities.filter((community) =>
-    community.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    community.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    community.description.toLowerCase().includes(searchTerm.toLowerCase())
+  const query = searchTerm.trim().toLowerCase().replace(/^r\//, '');
+  const { communities, account, user } = usePosts();
+  const filteredCommunities = communities.filter((community) =>
+    community.name.toLowerCase().includes(query) ||
+    community.title.toLowerCase().includes(query) ||
+    community.description.toLowerCase().includes(query)
   );
 
   return (
@@ -28,21 +31,10 @@ function SearchCommunitiesPage() {
         className="community-search-input"
       />
 
-      <div className="search-communities-list">
+      <div className="search-communities-list space-y-3">
         {filteredCommunities.length > 0 ? (
           filteredCommunities.map((community) => (
-            <div className="community-card" key={community.id}>
-              <div className="community-avatar">
-                r/
-              </div>
-
-              <div className="community-info">
-                <h3>r/{community.name}</h3>
-                <h4>{community.title}</h4>
-                <p>{community.description}</p>
-                <p>{community.members.toLocaleString()} members</p>
-              </div>
-            </div>
+            <CommunityCard key={community.id} community={community} account={account} user={user} />
           ))
         ) : (
           <p className="no-results">No communities found.</p>

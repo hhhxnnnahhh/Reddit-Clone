@@ -5,12 +5,13 @@ import { deletePost, postAccountId, toggleHiddenPost, toggleSavedPost } from '..
 
 const actionClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-surface-hover'
 
-export default function PostActions({ post, user, account, onDelete }) {
+export default function PostActions({ post, user, account, onDelete, allowModeration }) {
   const [error, setError] = useState('')
   const saved = account.saved.includes(post.id)
   const hidden = account.hidden.includes(post.id)
   const ownPost = post.authorId === postAccountId(user)
   const VisibilityIcon = hidden ? Eye : EyeOff
+  const removeAsModerator = allowModeration && !ownPost
 
   function run(action) {
     setError('')
@@ -19,6 +20,14 @@ export default function PostActions({ post, user, account, onDelete }) {
     } catch (err) {
       setError(err.message)
     }
+  }
+
+  function handleDelete() {
+    if (!window.confirm(removeAsModerator ? 'Remove this post from the community?' : 'Delete this post?')) return
+    run((currentUser, postId) => {
+      deletePost(currentUser, postId, removeAsModerator)
+      onDelete?.()
+    })
   }
 
   if (!user) {
@@ -37,24 +46,14 @@ export default function PostActions({ post, user, account, onDelete }) {
           {hidden ? 'Unhide' : 'Hide'}
         </button>
         {ownPost && (
-          <>
-            <Link className={actionClass} to={`/post/${post.id}/edit`}>
-              <Pencil size={16} /> Edit
-            </Link>
-            <button
-              type="button"
-              className={actionClass}
-              onClick={() => {
-                if (!window.confirm('Delete this post?')) return
-                run((currentUser, postId) => {
-                  deletePost(currentUser, postId)
-                  onDelete?.()
-                })
-              }}
-            >
-              <Trash2 size={16} /> Delete
-            </button>
-          </>
+          <Link className={actionClass} to={`/post/${post.id}/edit`}>
+            <Pencil size={16} /> Edit
+          </Link>
+        )}
+        {(ownPost || allowModeration) && (
+          <button type="button" className={actionClass} onClick={handleDelete}>
+            <Trash2 size={16} /> {removeAsModerator ? 'Remove post' : 'Delete'}
+          </button>
         )}
       </div>
       {error && <p role="alert" className="mt-2 text-sm text-muted">{error}</p>}

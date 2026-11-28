@@ -32,13 +32,11 @@ export default function CommentThread({
   isModerator,
   allComments,
   postId,
-  onReplyCreated,  // callback to add new reply into state
-  onCommentUpdated,  // callback when a comment is edited
-  onCommentDeleted,  // callback when a comment is deleted
 }) {
   const [showReplyForm, setShowReplyForm] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [error, setError] = useState("");
 
   const isOwner = currentUser && currentUser._id === comment.author?._id;
   const canDelete = isOwner || isModerator;
@@ -49,21 +47,22 @@ export default function CommentThread({
   );
 
   async function handleReply(content) {
-    const newComment = await createComment(postId, content, comment._id);
-    onReplyCreated(newComment);
+    await createComment(postId, content, comment._id);
     setShowReplyForm(false);
   }
 
   async function handleEdit(content) {
-    const updated = await editComment(comment._id, content);
-    onCommentUpdated(updated);
+    await editComment(postId, comment._id, content);
     setIsEditing(false);
   }
 
   async function handleDelete() {
     if (!window.confirm("Delete this comment?")) return;
-    await deleteComment(comment._id);
-    onCommentDeleted(comment._id);
+    try {
+      await deleteComment(postId, comment._id);
+    } catch (error) {
+      setError(error.message);
+    }
   }
 
   if (comment.isDeleted) {
@@ -80,9 +79,6 @@ export default function CommentThread({
                 isModerator={isModerator}
                 allComments={allComments}
                 postId={postId}
-                onReplyCreated={onReplyCreated}
-                onCommentUpdated={onCommentUpdated}
-                onCommentDeleted={onCommentDeleted}
               />
             ))}
           </div>
@@ -156,6 +152,8 @@ export default function CommentThread({
         </div>
       )}
 
+      {error && <p role="alert">{error}</p>}
+
       {showReplyForm && (
         <CommentForm
           onSubmit={handleReply}
@@ -175,9 +173,6 @@ export default function CommentThread({
               isModerator={isModerator}
               allComments={allComments}
               postId={postId}
-              onReplyCreated={onReplyCreated}
-              onCommentUpdated={onCommentUpdated}
-              onCommentDeleted={onCommentDeleted}
             />
           ))}
         </div>

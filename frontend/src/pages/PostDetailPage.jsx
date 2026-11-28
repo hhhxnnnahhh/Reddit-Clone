@@ -1,8 +1,9 @@
 
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import PostActions from "../features/posts/PostActions";
 import { usePosts } from "../features/posts/usePosts";
+import { communityPath, recordPostView } from "../services/postStore";
 
 // Temporary mock service for frontend testing
 import { getPostById } from "../services/mockPostService";
@@ -42,7 +43,7 @@ export default function PostDetailPage({
   onBack,
 }) {
   const navigate = useNavigate();
-  const { user, account } = usePosts();
+  const { user, account, posts } = usePosts();
   // Post data
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -88,24 +89,20 @@ export default function PostDetailPage({
     };
   }, [postId]);
 
-  // Determine whether the current user is a community moderator
-  const moderatorId =
-    typeof post?.community?.moderator === "object"
-      ? post.community.moderator?._id
-      : post?.community?.moderator;
+  const viewedPostId = post?.id;
 
-  const isModerator =
-    Boolean(currentUser) &&
-    moderatorId === currentUser._id;
+  useEffect(() => {
+    if (!user || !viewedPostId) return;
+    try {
+      recordPostView(user, viewedPostId);
+    } catch (error) {
+      console.error("Could not record the post view:", error);
+    }
+  }, [user, viewedPostId]);
 
-  // Update the displayed comment count when comments change
-  function handleCommentCountChange(count) {
-    setPost((previous) =>
-      previous
-        ? { ...previous, commentCount: count }
-        : previous
-    );
-  }
+  const isModerator = Boolean(currentUser) && post?.community?.moderatorId === currentUser._id;
+
+  const activePost = posts.find(({ id }) => id === postId);
 
   // Handle navigation back
   function handleBack() {
@@ -127,7 +124,7 @@ export default function PostDetailPage({
   }
 
   // Error screen
-  if (error || !post) {
+  if (error || !post || !activePost) {
     return (
       <div className={styles.errorBox}>
         <p>⚠️ {error || "Post not found."}</p>
@@ -154,9 +151,11 @@ export default function PostDetailPage({
       {/* Post details */}
       <article className={styles.card}>
         <div className={styles.postMeta}>
-          <span className={styles.communityLink}>
-            r/{post.community?.name}
-          </span>
+          {post.community && (
+            <Link className={styles.communityLink} to={communityPath(post.community.name)}>
+              r/{post.community.name}
+            </Link>
+          )}
 
           <span>•</span>
 
@@ -205,7 +204,7 @@ export default function PostDetailPage({
                 ?.scrollIntoView({ behavior: "smooth" })
             }
           >
-            💬 {post.commentCount ?? 0} Comments
+            💬 {activePost.commentsCount} Comments
           </button>
           <PostActions post={post} user={user} account={account} onDelete={() => navigate("/", { replace: true })} />
         </div>
@@ -219,7 +218,6 @@ export default function PostDetailPage({
         postId={post._id}
         currentUser={currentUser}
         isModerator={isModerator}
-        onCommentCountChange={handleCommentCountChange}
       />
     </main>
   );

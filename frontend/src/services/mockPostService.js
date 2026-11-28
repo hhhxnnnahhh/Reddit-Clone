@@ -10,7 +10,7 @@ export async function getPostById(postId) {
     ...post,
     _id: post.id,
     author: { _id: post.authorId, username: post.authorName },
-    community: { name: post.community.replace(/^r\//, '') },
+    community: data.communities.find(({ name }) => post.community === `r/${name}`),
     score: post.upvotes,
     userVote: getPostAccount(data, getSavedUser()).votes[post.id] ?? 0,
     commentCount: post.commentsCount,

@@ -1,14 +1,15 @@
 import { ArrowUp, MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PostActions from './PostActions'
+import { communityPath } from '../../services/postStore'
 
-export default function PostCard({ post, user, account }) {
+export default function PostCard({ post, user, account, allowModeration }) {
   const postUrl = `/post/${post.id}`
 
   return (
     <article className="min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-        <span className="rounded-md bg-surface-hover px-2 py-1 font-semibold text-text">{post.community}</span>
+        <Link to={communityPath(post.community.slice(2))} className="rounded-md bg-surface-hover px-2 py-1 font-semibold text-text hover:underline">{post.community}</Link>
         {post.authorName && <span>u/{post.authorName}</span>}
         <time dateTime={post.createdAt}>{new Date(post.createdAt).toLocaleDateString()}</time>
         {post.edited && <span>Edited</span>}
@@ -27,7 +28,7 @@ export default function PostCard({ post, user, account }) {
             <span className="sr-only">comments</span>
           </Link>
         </div>
-        <PostActions post={post} user={user} account={account} />
+        <PostActions post={post} user={user} account={account} allowModeration={allowModeration} />
       </div>
     </article>
   )

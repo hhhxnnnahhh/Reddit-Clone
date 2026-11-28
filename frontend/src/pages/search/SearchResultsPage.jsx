@@ -1,7 +1,8 @@
 
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { mockUsers } from '../../data/mockUsers';
-import { mockCommunities } from '../../data/mockCommunities';
+import CommunityCard from '../../features/communities/CommunityCard';
+import { usePosts } from '../../features/posts/usePosts';
 import './SearchResultsPage.css';
 
 function SearchResultsPage() {
@@ -9,15 +10,17 @@ function SearchResultsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const searchTerm = searchParams.get('q') || '';
 
+  const query = searchTerm.trim().toLowerCase().replace(/^r\//, '');
   const filteredUsers = mockUsers.filter((user) =>
-    user.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.displayName.toLowerCase().includes(searchTerm.toLowerCase())
+    user.username.toLowerCase().includes(query) ||
+    user.displayName.toLowerCase().includes(query)
   );
 
-  const filteredCommunities = mockCommunities.filter((community) =>
-    community.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    community.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    community.description.toLowerCase().includes(searchTerm.toLowerCase())
+  const { communities, account, user } = usePosts();
+  const filteredCommunities = communities.filter((community) =>
+    community.name.toLowerCase().includes(query) ||
+    community.title.toLowerCase().includes(query) ||
+    community.description.toLowerCase().includes(query)
   );
 
   return (
@@ -48,7 +51,7 @@ function SearchResultsPage() {
                   </div>
 
                   <div>
-                    <h3>{user.displayName}</h3>
+                    <h3><Link className="hover:underline" to={`/user/${encodeURIComponent(user.username)}`}>{user.displayName}</Link></h3>
                     <p>@{user.username}</p>
                     <p>{user.bio}</p>
                   </div>
@@ -61,27 +64,15 @@ function SearchResultsPage() {
 
           <section className="results-section">
             <h2>Communities</h2>
-
-            {filteredCommunities.length > 0 ? (
-              filteredCommunities.map((community) => (
-                <div className="result-card" key={community.id}>
-                  <div className="result-avatar">
-                    r/
-                  </div>
-
-                  <div>
-                    <h3>r/{community.name}</h3>
-                    <p>{community.title}</p>
-                    <p>{community.description}</p>
-                    <p>{community.members.toLocaleString()} members</p>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <p className="no-results">
-                No matching communities found.
-              </p>
-            )}
+            <div className="space-y-3">
+              {filteredCommunities.length > 0 ? (
+                filteredCommunities.map((community) => (
+                  <CommunityCard key={community.id} community={community} account={account} user={user} />
+                ))
+              ) : (
+                <p className="no-results">No matching communities found.</p>
+              )}
+            </div>
           </section>
         </>
       ) : (

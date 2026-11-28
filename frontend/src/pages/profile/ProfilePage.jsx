@@ -3,13 +3,7 @@ import { useParams } from 'react-router-dom';
 import { mockUsers } from '../../data/mockUsers';
 import PostCard from '../../features/posts/PostCard';
 import { usePosts } from '../../features/posts/usePosts';
-import { postAccountId } from '../../services/postStore';
-import { mockComments } from '../../data/mockComments';
-import {
-  mockUpvotedPosts,
-  mockDownvotedPosts,
-  mockHistory,
-} from '../../data/mockUserActivity';
+import { clearPostHistory, postAccountId } from '../../services/postStore';
 import './ProfilePage.css';
 
 // Find the user from the URL: first in the mock data, then the logged-in user
@@ -41,8 +35,9 @@ function findUser(username) {
 function ProfilePage() {
   const { username } = useParams();
   const user = findUser(username);
-  const { posts, account, user: signedInUser } = usePosts();
+  const { posts, comments, account, user: signedInUser } = usePosts();
   const [activeTab, setActiveTab] = useState('Overview');
+  const [historyError, setHistoryError] = useState('');
 
   if (!user) {
     return (
@@ -58,39 +53,34 @@ function ProfilePage() {
     'Overview',
     'Posts',
     'Comments',
-    ...(isOwnProfile ? ['Saved', 'Hidden'] : []),
-    'Upvoted',
-    'Downvoted',
-    'History',
+    ...(isOwnProfile ? ['Saved', 'Hidden', 'Upvoted', 'Downvoted', 'History'] : []),
   ];
 
+  const visibleTab = tabs.includes(activeTab) ? activeTab : 'Overview';
+
   const userPosts = posts.filter((post) => post.authorId === user.id);
-  const userComments = mockComments.filter(
-    (comment) => comment.authorId === user.id
+  const userComments = comments.filter(
+    (comment) => !comment.isDeleted && comment.author._id === user.id
   );
 
   const savedPosts = posts.filter(({ id }) => account.saved.includes(id));
   const hiddenPosts = posts.filter(({ id }) => account.hidden.includes(id));
 
-  const upvotedPosts = posts.filter((post) =>
-    mockUpvotedPosts.some(
-      (item) => item.userId === user.id && item.postId === post.id
-    )
-  );
+  const upvotedPosts = posts.filter(({ id }) => account.votes[id] === 1);
+  const downvotedPosts = posts.filter(({ id }) => account.votes[id] === -1);
+  const historyPosts = account.history.flatMap(({ id, viewedAt }) => {
+    const post = posts.find((item) => item.id === id);
+    return post ? [{ ...post, viewedAt }] : [];
+  });
 
-  const downvotedPosts = posts.filter((post) =>
-    mockDownvotedPosts.some(
-      (item) => item.userId === user.id && item.postId === post.id
-    )
-  );
-
-  const historyPosts = mockHistory
-    .filter((item) => item.userId === user.id)
-    .map((item) => ({
-      ...posts.find((post) => post.id === item.postId),
-      viewedAt: item.viewedAt,
-    }))
-    .filter((post) => post.id);
+  function handleClearHistory() {
+    setHistoryError('');
+    try {
+      clearPostHistory(signedInUser);
+    } catch (error) {
+      setHistoryError(error.message);
+    }
+  }
 
   return (
     <div className="profile-page">
@@ -123,7 +113,7 @@ function ProfilePage() {
         {tabs.map((tab) => (
           <button
             key={tab}
-            className={activeTab === tab ? 'profile-tab active' : 'profile-tab'}
+            className={visibleTab === tab ? 'profile-tab active' : 'profile-tab'}
             onClick={() => setActiveTab(tab)}
           >
             {tab}
@@ -133,7 +123,7 @@ function ProfilePage() {
 
       {/* Tab Content */}
       <div className="profile-content [&_article]:mb-3">
-        {activeTab === 'Overview' && (
+        {visibleTab === 'Overview' && (
           <div>
             <h2>Overview</h2>
 
@@ -149,7 +139,7 @@ function ProfilePage() {
             <h3>Comments</h3>
             {userComments.length > 0 ? (
               userComments.map((comment) => (
-                <div className="profile-post" key={comment.id}>
+                <div className="profile-post" key={comment._id}>
                   <p>{comment.content}</p>
                 </div>
               ))
@@ -159,7 +149,7 @@ function ProfilePage() {
           </div>
         )}
 
-        {activeTab === 'Posts' && (
+        {visibleTab === 'Posts' && (
           <div>
             <h2>Posts</h2>
             {userPosts.length > 0 ? (
@@ -172,12 +162,12 @@ function ProfilePage() {
           </div>
         )}
 
-        {activeTab === 'Comments' && (
+        {visibleTab === 'Comments' && (
           <div>
             <h2>Comments</h2>
             {userComments.length > 0 ? (
               userComments.map((comment) => (
-                <div className="profile-post" key={comment.id}>
+                <div className="profile-post" key={comment._id}>
                   <p>{comment.content}</p>
                 </div>
               ))
@@ -188,7 +178,7 @@ function ProfilePage() {
         )}
 
         {/* Saved Tab */}
-        {isOwnProfile && activeTab === 'Saved' && (
+        {visibleTab === 'Saved' && (
           <div>
             <h2>Saved</h2>
             {savedPosts.length > 0 ? (
@@ -202,7 +192,7 @@ function ProfilePage() {
         )}
 
         {/* Hidden Tab */}
-        {isOwnProfile && activeTab === 'Hidden' && (
+        {visibleTab === 'Hidden' && (
           <div>
             <h2>Hidden</h2>
             {hiddenPosts.length > 0 ? (
@@ -216,7 +206,7 @@ function ProfilePage() {
         )}
 
         {/* Upvoted Tab */}
-        {activeTab === 'Upvoted' && (
+        {visibleTab === 'Upvoted' && (
           <div>
             <h2>Upvoted</h2>
             {upvotedPosts.length > 0 ? (
@@ -230,7 +220,7 @@ function ProfilePage() {
         )}
 
         {/* Downvoted Tab */}
-        {activeTab === 'Downvoted' && (
+        {visibleTab === 'Downvoted' && (
           <div>
             <h2>Downvoted</h2>
             {downvotedPosts.length > 0 ? (
@@ -244,14 +234,20 @@ function ProfilePage() {
         )}
 
         {/* History Tab */}
-        {activeTab === 'History' && (
+        {visibleTab === 'History' && (
           <div>
             <h2>History</h2>
+            {historyPosts.length > 0 && (
+              <button type="button" onClick={handleClearHistory} className="mb-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-hover">
+                Clear History
+              </button>
+            )}
+            {historyError && <p role="alert">{historyError}</p>}
             {historyPosts.length > 0 ? (
               historyPosts.map((post) => (
                 <div key={post.id}>
                   <PostCard post={post} user={signedInUser} account={account} />
-                  <p className="post-community">Viewed on: {post.viewedAt}</p>
+                  <p className="post-community">Viewed on: {new Date(post.viewedAt).toLocaleString()}</p>
                 </div>
               ))
             ) : (

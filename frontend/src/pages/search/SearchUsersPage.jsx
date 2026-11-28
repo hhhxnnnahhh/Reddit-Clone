@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { mockUsers } from '../../data/mockUsers';
 import './SearchUsersPage.css';
 
@@ -35,7 +36,7 @@ function SearchUsersPage() {
               </div>
 
               <div className="user-info">
-                <h3>{user.displayName}</h3>
+                <h3><Link className="hover:underline" to={`/user/${encodeURIComponent(user.username)}`}>{user.displayName}</Link></h3>
                 <p className="username">@{user.username}</p>
                 <p>{user.bio}</p>
                 <p>{user.karma} Karma</p>

@@ -24,5 +24,11 @@ export function usePosts() {
   const { user } = useAuth()
   const snapshot = useSyncExternalStore(subscribe, getPostSnapshot)
   const data = useMemo(() => readPostData(snapshot), [snapshot])
-  return { posts: data.posts, account: getPostAccount(data, user), user }
+  return {
+    posts: data.posts,
+    communities: data.communities,
+    comments: data.comments,
+    account: getPostAccount(data, user),
+    user,
+  }
 }

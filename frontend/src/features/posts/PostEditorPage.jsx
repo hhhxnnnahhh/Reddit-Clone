@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   editPost,
   postAccountId,
-  postCommunities,
   publishPost,
   savePostDraft,
 } from '../../services/postStore'
@@ -12,10 +11,10 @@ import { usePosts } from './usePosts'
 const inputClass = 'w-full rounded-lg border border-border bg-page px-3 py-2 text-text focus:outline-2 focus:outline-link'
 const secondaryClass = 'inline-flex min-h-10 items-center rounded-lg border border-border px-4 text-sm font-semibold hover:bg-surface-hover'
 
-function PostEditor({ post, draft, user }) {
+function PostEditor({ post, draft, user, communities, selectedCommunity }) {
   const initialFields = post || draft
   const [fields, setFields] = useState({
-    community: initialFields?.community ?? '',
+    community: initialFields?.community ?? selectedCommunity,
     title: initialFields?.title ?? '',
     content: initialFields?.content ?? '',
   })
@@ -68,7 +67,7 @@ function PostEditor({ post, draft, user }) {
           ) : (
             <select id="post-community" name="community" className={inputClass} value={fields.community} onChange={changeField} required>
               <option value="">Choose a community</option>
-              {postCommunities.map((community) => <option key={community}>{community}</option>)}
+              {communities.map(({ id, name }) => <option key={id}>r/{name}</option>)}
             </select>
           )}
         </div>
@@ -98,7 +97,7 @@ export default function PostEditorPage() {
   const { postId } = useParams()
   const [params] = useSearchParams()
   const draftId = params.get('draft')
-  const { posts, account, user } = usePosts()
+  const { posts, communities, account, user } = usePosts()
   const post = posts.find(({ id }) => id === postId)
   const draft = account.drafts.find(({ id }) => id === draftId)
 
@@ -109,5 +108,7 @@ export default function PostEditorPage() {
   }
   if (!postId && draftId && !draft) return <p role="alert">Draft not found.</p>
 
-  return <PostEditor key={postId || draftId || 'new'} post={post} draft={draft} user={user} />
+  const community = communities.find(({ name }) => name === params.get('community'))
+  const selectedCommunity = community ? `r/${community.name}` : ''
+  return <PostEditor key={postId || draftId || selectedCommunity || 'new'} post={post} draft={draft} user={user} communities={communities} selectedCommunity={selectedCommunity} />
 }

@@ -1,4 +1,4 @@
-import { Routes, Route, useParams } from 'react-router-dom'
+import { Navigate, Routes, Route, useParams } from 'react-router-dom'
 import Layout from './shared/Layout'
 import RequireAuth from './features/auth/RequireAuth'
 
@@ -24,6 +24,9 @@ import PostFeedPage from './features/posts/PostFeedPage'
 import PostEditorPage from './features/posts/PostEditorPage'
 import { useAuth } from './features/auth/AuthContext'
 import { postAccountId } from './services/postStore'
+import Explore from './pages/Explore'
+import Community from './pages/community'
+import CreateCommunityPopup from './components/create-community'
 
 function NotFound() {
   return (
@@ -42,6 +45,11 @@ function PostDetailRoute() {
   return <PostDetailPage key={`${postId}:${currentUser?._id}`} postId={postId} currentUser={currentUser} />
 }
 
+function ProfileAlias() {
+  const { username } = useParams()
+  return <Navigate to={`/user/${encodeURIComponent(username)}`} replace />
+}
+
 function App() {
   return (
     <Routes>
@@ -54,14 +62,20 @@ function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<PostFeedPage />} />
         <Route path="/post/:postId" element={<PostDetailRoute />} />
+        <Route path="/communities" element={<Explore />} />
+        <Route path="/explore" element={<Navigate to="/communities" replace />} />
+        <Route path="/community/:name" element={<Community />} />
 
         <Route path="/user/:username" element={<ProfilePage />} />
+        <Route path="/profile/:username" element={<ProfileAlias />} />
         <Route path="/search" element={<SearchResultsPage />} />
         <Route path="/search/users" element={<SearchUsersPage />} />
         <Route path="/search/communities" element={<SearchCommunitiesPage />} />
 
         <Route element={<RequireAuth />}>
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/communities/create" element={<CreateCommunityPopup />} />
+          <Route path="/create-community" element={<Navigate to="/communities/create" replace />} />
           <Route path="/settings/profile" element={<EditProfilePage />} />
           <Route path="/settings/display" element={<DisplayModePage />} />
           <Route path="/drafts" element={<DraftsPage />} />
