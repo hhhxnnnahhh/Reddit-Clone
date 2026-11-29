@@ -4,7 +4,6 @@ import { createComment } from '../../services/commentService'
 import { usePosts } from './usePosts'
 import CommentForm from './CommentForm'
 import CommentThread from './CommentThread'
-import styles from './CommentSection.module.css'
 
 export default function CommentSection({
   postId,
@@ -26,8 +25,11 @@ export default function CommentSection({
   ).length
 
   return (
-    <section className={styles.section} aria-label="Comments">
-      <h3 className={styles.sectionTitle}>
+    <section
+      className="mt-5 flex flex-col gap-5 text-text"
+      aria-label="Comments"
+    >
+      <h3 className="mb-1 text-base font-bold text-text">
         {commentCount} Comment{commentCount !== 1 ? 's' : ''}
       </h3>
 
@@ -38,26 +40,29 @@ export default function CommentSection({
           submitLabel="Comment"
         />
       ) : (
-        <p className={styles.empty}>
-          <Link to="/login" className="text-link">
+        <p className="py-8 text-center text-sm text-muted">
+          <Link to="/login" className="text-link hover:underline">
             Log in
           </Link>{' '}
           or{' '}
-          <Link to="/register" className="text-link">
+          <Link to="/register" className="text-link hover:underline">
             sign up
           </Link>{' '}
           to comment.
         </p>
       )}
 
-      <hr className={styles.divider} />
+      <hr className="border-0 border-t border-border" />
 
       {topLevelComments.length === 0 ? (
-        <p className={styles.empty}>
+        <p className="py-8 text-center text-sm text-muted">
           No comments yet. Be the first to share your thoughts!
         </p>
       ) : (
-        <div className={styles.commentList} role="list">
+        <div
+          className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-4"
+          role="list"
+        >
           {topLevelComments.map((comment) => (
             <CommentThread
               key={comment._id}

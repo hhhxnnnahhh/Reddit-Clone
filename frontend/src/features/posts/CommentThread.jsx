@@ -8,7 +8,6 @@ import {
 } from '../../services/commentService'
 import { setCommentVote } from '../../services/postStore'
 import CommentForm from './CommentForm'
-import styles from './CommentThread.module.css'
 
 const UpIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
@@ -51,7 +50,8 @@ export default function CommentThread({
   const [error, setError] = useState('')
 
   const isOwner =
-  currentUser && `me-${currentUser.id}` === comment.author?._id
+    currentUser && `me-${currentUser.id}` === comment.author?._id
+
   const canDelete = isOwner || isModerator
   const canEdit = isOwner
 
@@ -104,13 +104,16 @@ export default function CommentThread({
     }
   }
 
+  const childrenContainer =
+    'ml-[13px] flex flex-col gap-4 border-l-2 border-border pl-4 transition-colors hover:border-primary'
+
   if (comment.isDeleted) {
     return (
-      <div className={styles.comment}>
-        <p className={styles.deletedText}>[deleted]</p>
+      <div className="flex flex-col gap-2 text-text">
+        <p className="text-sm italic text-muted">[deleted]</p>
 
         {children.length > 0 && (
-          <div className={styles.children}>
+          <div className={childrenContainer}>
             {children.map((child) => (
               <CommentThread
                 key={child._id}
@@ -130,25 +133,33 @@ export default function CommentThread({
   const initials = (comment.author?.username?.[0] || '?').toUpperCase()
 
   return (
-    <div className={styles.comment}>
-      <div className={styles.commentHeader}>
-        <div className={styles.avatar}>{initials}</div>
+    <div className="flex flex-col gap-[7px] text-text">
+      {/* Comment header */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-surface-hover text-xs font-semibold text-muted">
+          {initials}
+        </div>
 
-        <span className={styles.author}>
+        <span className="text-[13px] font-semibold text-text">
           u/{comment.author?.username || '[deleted]'}
         </span>
 
-        {isModerator && comment.author?._id === currentUser?._id && (
-          <span className={styles.modBadge}>MOD</span>
+        {isModerator && isOwner && (
+          <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+            MOD
+          </span>
         )}
 
-        <span className={styles.meta}>• {timeAgo(comment.createdAt)}</span>
+        <span className="text-xs text-muted">
+          • {timeAgo(comment.createdAt)}
+        </span>
 
         {comment.edited && (
-          <span className={styles.editedTag}>(edited)</span>
+          <span className="text-xs text-muted">(edited)</span>
         )}
       </div>
 
+      {/* Comment body or edit form */}
       {isEditing ? (
         <CommentForm
           initialValue={comment.content}
@@ -158,18 +169,23 @@ export default function CommentThread({
           placeholder="Edit your comment…"
         />
       ) : (
-        <p className={styles.body}>{comment.content}</p>
+        <p className="break-words whitespace-pre-wrap text-sm leading-relaxed text-text">
+          {comment.content}
+        </p>
       )}
 
+      {/* Comment actions */}
       {!isEditing && (
-        <div className={styles.actions}>
-          {/* Comment voting */}
-          <div className={styles.votePill}>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Voting */}
+          <div className="inline-flex h-[30px] items-center gap-[3px] rounded-full bg-surface-hover px-[5px]">
             <button
               type="button"
-              className={`${styles.voteBtn} ${
-                userVote === 1 ? styles.upvoted : ''
-              }`}
+              className={`flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-border ${
+                userVote === 1
+                  ? 'text-upvote'
+                  : 'text-muted hover:text-upvote'
+              } disabled:cursor-not-allowed disabled:opacity-50`}
               onClick={() => handleVote(1)}
               disabled={!currentUser}
               aria-label="Upvote comment"
@@ -179,13 +195,17 @@ export default function CommentThread({
               <UpIcon />
             </button>
 
-            <span className={styles.voteScore}>{score}</span>
+            <span className="min-w-4 text-center text-xs font-bold text-text">
+              {score}
+            </span>
 
             <button
               type="button"
-              className={`${styles.voteBtn} ${
-                userVote === -1 ? styles.downvoted : ''
-              }`}
+              className={`flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-border ${
+                userVote === -1
+                  ? 'text-downvote'
+                  : 'text-muted hover:text-downvote'
+              } disabled:cursor-not-allowed disabled:opacity-50`}
               onClick={() => handleVote(-1)}
               disabled={!currentUser}
               aria-label="Downvote comment"
@@ -200,7 +220,7 @@ export default function CommentThread({
           {currentUser && (
             <button
               type="button"
-              className={styles.replyBtn}
+              className="inline-flex min-h-[30px] items-center justify-center gap-1.5 rounded-full bg-surface-hover px-3 text-xs font-bold text-muted transition-colors hover:bg-border hover:text-primary"
               onClick={() => setShowReplyForm((v) => !v)}
             >
               <Reply size={15} strokeWidth={2.5} />
@@ -208,30 +228,33 @@ export default function CommentThread({
             </button>
           )}
 
+          {/* Edit */}
           {canEdit && (
             <button
               type="button"
-              className={styles.actionBtn}
+              className="flex items-center gap-1 py-1 text-xs font-bold text-muted transition-colors hover:text-primary"
               onClick={() => setIsEditing(true)}
             >
               ✏️ Edit
             </button>
           )}
 
+          {/* Delete / Remove */}
           {canDelete && (
             <button
               type="button"
-              className={`${styles.actionBtn} ${styles.danger}`}
+              className="flex items-center gap-1 py-1 text-xs font-bold text-muted transition-colors hover:text-red-500"
               onClick={handleDelete}
             >
               🗑️ {isModerator && !isOwner ? 'Remove' : 'Delete'}
             </button>
           )}
 
+          {/* Collapse replies */}
           {children.length > 0 && (
             <button
               type="button"
-              className={styles.collapseToggle}
+              className="py-1 text-xs font-semibold text-muted transition-colors hover:text-primary"
               onClick={() => setCollapsed((v) => !v)}
             >
               {collapsed
@@ -242,8 +265,14 @@ export default function CommentThread({
         </div>
       )}
 
-      {error && <p className={styles.error} role="alert">{error}</p>}
+      {/* Error message */}
+      {error && (
+        <p className="text-xs text-red-500" role="alert">
+          {error}
+        </p>
+      )}
 
+      {/* Reply form */}
       {showReplyForm && (
         <CommentForm
           onSubmit={handleReply}
@@ -253,8 +282,9 @@ export default function CommentThread({
         />
       )}
 
+      {/* Nested replies */}
       {!collapsed && children.length > 0 && (
-        <div className={styles.children}>
+        <div className={childrenContainer}>
           {children.map((child) => (
             <CommentThread
               key={child._id}

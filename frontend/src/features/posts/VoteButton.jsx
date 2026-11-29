@@ -6,18 +6,28 @@ import { votePost } from "../../services/mockPostService";
 
 // import { votePost } from "../../services/postService";
 
-import styles from "./VoteButton.module.css";
-
 // Upvote icon
 const UpIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+  >
     <path d="M12 4L3 15h6v5h6v-5h6z" />
   </svg>
 );
 
 // Downvote icon
 const DownIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+  >
     <path d="M12 20l9-11h-6V4H9v5H3z" />
   </svg>
 );
@@ -35,7 +45,6 @@ export default function VoteButton({
   async function handleVote(value) {
     if (disabled || loading) return;
 
-    // Save the previous state in case the request fails
     const previousVote = vote;
     const previousScore = score;
 
@@ -52,11 +61,9 @@ export default function VoteButton({
     try {
       const data = await votePost(postId, newVote);
 
-      // Use the confirmed values returned by the service
       setScore(data.score);
       setVote(data.userVote);
     } catch (err) {
-      // Restore the exact previous state
       setVote(previousVote);
       setScore(previousScore);
 
@@ -66,16 +73,15 @@ export default function VoteButton({
     }
   }
 
-  const scoreClass = [
-    styles.score,
-    vote === 1 ? styles.upvoted : "",
-    vote === -1 ? styles.downvoted : "",
-  ].join(" ");
-
   return (
-    <div className={styles.voteContainer} aria-label="Vote">
+    <div
+      className="flex select-none items-center gap-1 rounded-full border border-border bg-surface-hover px-2 py-1"
+      aria-label="Vote"
+    >
       <button
-        className={`${styles.voteBtn} ${vote === 1 ? styles.upvoted : ""}`}
+        className={`flex items-center justify-center rounded-full p-1 transition-colors hover:bg-border disabled:cursor-not-allowed disabled:opacity-50 ${
+          vote === 1 ? "text-upvote" : "text-muted"
+        }`}
         onClick={() => handleVote(1)}
         disabled={disabled || loading}
         title="Upvote"
@@ -85,12 +91,23 @@ export default function VoteButton({
         <UpIcon />
       </button>
 
-      <span className={scoreClass} aria-live="polite">
+      <span
+        className={`min-w-5 text-center text-xs font-bold ${
+          vote === 1
+            ? "text-upvote"
+            : vote === -1
+              ? "text-downvote"
+              : "text-text"
+        }`}
+        aria-live="polite"
+      >
         {score}
       </span>
 
       <button
-        className={`${styles.voteBtn} ${vote === -1 ? styles.downvoted : ""}`}
+        className={`flex items-center justify-center rounded-full p-1 transition-colors hover:bg-border disabled:cursor-not-allowed disabled:opacity-50 ${
+          vote === -1 ? "text-downvote" : "text-muted"
+        }`}
         onClick={() => handleVote(-1)}
         disabled={disabled || loading}
         title="Downvote"

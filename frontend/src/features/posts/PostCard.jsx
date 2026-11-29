@@ -72,7 +72,7 @@ export default function PostCard({
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {/* Voting */}
-        <div className="inline-flex items-center gap-1 rounded-full bg-[#f1f3f5] px-2 py-1">
+        <div className="inline-flex items-center gap-1 rounded-full bg-surface-hover px-2 py-1">
           <button
             type="button"
             onClick={() => handleVote(1)}
@@ -80,16 +80,15 @@ export default function PostCard({
             title="Upvote"
             aria-label="Upvote"
             aria-pressed={userVote === 1}
-            className={`rounded-full p-1 transition-colors ${
-              userVote === 1
-                ? 'text-[#ff4500]'
-                : 'text-[#777777] hover:text-[#ff4500]'
-            }`}
+            className={`rounded-full p-1 transition-colors ${userVote === 1
+                ? 'text-upvote'
+                : 'text-muted hover:text-upvote'
+              }`}
           >
             <UpIcon />
           </button>
 
-          <span className="min-w-[18px] text-center text-sm font-semibold text-[#333333]">
+          <span className="min-w-[18px] text-center text-sm font-semibold text-text">
             {post.upvotes}
           </span>
 
@@ -100,11 +99,10 @@ export default function PostCard({
             title="Downvote"
             aria-label="Downvote"
             aria-pressed={userVote === -1}
-            className={`rounded-full p-1 transition-colors ${
-              userVote === -1
-                ? 'text-[#a855f7]'
-                : 'text-[#777777] hover:text-[#a855f7]'
-            }`}
+            className={`rounded-full p-1 transition-colors ${userVote === -1
+                ? 'text-downvote'
+                : 'text-muted hover:text-downvote'
+              }`}
           >
             <DownIcon />
           </button>
@@ -113,11 +111,11 @@ export default function PostCard({
         {/* Comments */}
         <Link
           to={postUrl}
-          className="group inline-flex items-center gap-1.5 rounded-full bg-[#f1f3f5] px-3 py-1.5 text-sm font-semibold text-[#576f76] transition-colors hover:bg-[#e5e7e8]"
+          className="group inline-flex items-center gap-1.5 rounded-full bg-surface-hover px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-border"
         >
           <MessageCircle
             size={16}
-            className="transition-colors duration-150 group-hover:text-[#ff4500]"
+            className="transition-colors duration-150 group-hover:text-primary"
           />
 
           {post.commentsCount}
