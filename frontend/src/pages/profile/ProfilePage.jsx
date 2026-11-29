@@ -171,29 +171,46 @@ function ProfilePage() {
       <div className="profile-content [&_article]:mb-3">
         {visibleTab === 'Overview' && (
           <div>
-            <h2>Overview</h2>
-
-            <h3>Posts</h3>
-            {userPosts.length > 0 ? (
-              userPosts.map((post) => (
-                <PostCard key={post.id} post={post} user={signedInUser} account={account} />
-              ))
+            {userPosts.length === 0 && userComments.length === 0 ? (
+              <div className="profile-empty-state">
+                <div className="empty-state-icon">☻</div>
+                <h2>You don't have any posts yet</h2>
+                <p>
+                  Once you post to a community, it'll show up here.
+                  If you'd rather hide your posts, update your settings.
+                </p>
+              </div>
             ) : (
-              <p>No posts yet.</p>
-            )}
+              <>
+                {userPosts.length > 0 && (
+                  <>
+                    <h3>Posts</h3>
+                    {userPosts.map((post) => (
+                      <PostCard
+                        key={post.id}
+                        post={post}
+                        user={signedInUser}
+                        account={account}
+                      />
+                    ))}
+                  </>
+                )}
 
-            <h3>Comments</h3>
-            {userComments.length > 0 ? (
-              userComments.map((comment) => renderProfileComment(comment))
-            ) : (
-              <p>No comments yet.</p>
+                {userComments.length > 0 && (
+                  <>
+                    <h3>Comments</h3>
+                    {userComments.map((comment) =>
+                      renderProfileComment(comment)
+                    )}
+                  </>
+                )}
+              </>
             )}
           </div>
         )}
 
         {visibleTab === 'Posts' && (
           <div>
-            <h2>Posts</h2>
             {userPosts.length > 0 ? (
               userPosts.map((post) => (
                 <PostCard key={post.id} post={post} user={signedInUser} account={account} />
@@ -206,7 +223,6 @@ function ProfilePage() {
 
         {visibleTab === 'Comments' && (
           <div>
-            <h2>Comments</h2>
             {userComments.length > 0 ? (
               userComments.map((comment) => renderProfileComment(comment))
             ) : (
@@ -218,7 +234,6 @@ function ProfilePage() {
         {/* Saved Tab */}
         {visibleTab === 'Saved' && (
           <div>
-            <h2>Saved</h2>
             {savedPosts.length > 0 ? (
               savedPosts.map((post) => (
                 <PostCard key={post.id} post={post} user={signedInUser} account={account} />
@@ -232,7 +247,6 @@ function ProfilePage() {
         {/* Hidden Tab */}
         {visibleTab === 'Hidden' && (
           <div>
-            <h2>Hidden</h2>
             {hiddenPosts.length > 0 ? (
               hiddenPosts.map((post) => (
                 <PostCard key={post.id} post={post} user={signedInUser} account={account} />
@@ -246,7 +260,6 @@ function ProfilePage() {
         {/* Upvoted Tab */}
         {visibleTab === 'Upvoted' && (
           <div>
-            <h2>Upvoted</h2>
             {upvotedPosts.length > 0 ? (
               upvotedPosts.map((post) => (
                 <PostCard key={post.id} post={post} user={signedInUser} account={account} />
@@ -260,7 +273,6 @@ function ProfilePage() {
         {/* Downvoted Tab */}
         {visibleTab === 'Downvoted' && (
           <div>
-            <h2>Downvoted</h2>
             {downvotedPosts.length > 0 ? (
               downvotedPosts.map((post) => (
                 <PostCard key={post.id} post={post} user={signedInUser} account={account} />
@@ -274,7 +286,6 @@ function ProfilePage() {
         {/* History Tab */}
         {visibleTab === 'History' && (
           <div>
-            <h2>History</h2>
             {historyPosts.length > 0 && (
               <button
                 type="button"
@@ -284,7 +295,9 @@ function ProfilePage() {
                 Clear History
               </button>
             )}
+
             {historyError && <p role="alert">{historyError}</p>}
+
             {historyPosts.length > 0 ? (
               historyPosts.map((post) => (
                 <div key={post.id}>

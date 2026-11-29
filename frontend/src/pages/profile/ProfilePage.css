@@ -137,3 +137,35 @@
 .profile-page h3 {
   color: inherit;
 }
+
+
+/* Reddit-style empty profile state */
+.profile-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 100px 20px 60px;
+    max-width: 550px;
+    margin: 0 auto;
+}
+
+.empty-state-icon {
+    font-size: 75px;
+    margin-bottom: 20px;
+    color: var(--muted, #9ca3af);
+}
+
+.profile-empty-state h2 {
+    font-size: 23px;
+    margin-bottom: 8px;
+    color: var(--text-color, white);
+}
+
+.profile-empty-state p {
+    font-size: 15px;
+    color: var(--muted, #9ca3af);
+    line-height: 1.5;
+    margin: 0;
+}
