@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bookmark, Eye, EyeOff, Pencil, Trash2 } from 'lucide-react'
+import { useLoginPrompt } from '../auth/LoginPromptContext'
 import { deletePost, postAccountId, toggleHiddenPost, toggleSavedPost } from '../../services/postStore'
 
 const actionClass = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-surface-hover'
 
 export default function PostActions({ post, user, account, onDelete, allowModeration }) {
   const [error, setError] = useState('')
+  const requireLogin = useLoginPrompt()
   const saved = account.saved.includes(post.id)
   const hidden = account.hidden.includes(post.id)
   const ownPost = post.authorId === postAccountId(user)
@@ -31,7 +33,22 @@ export default function PostActions({ post, user, account, onDelete, allowModera
   }
 
   if (!user) {
-    return <Link className={actionClass} to="/login">Log in to save or hide</Link>
+    if (!requireLogin) {
+      return <Link className={actionClass} to="/login">Log in to save or hide</Link>
+    }
+
+    return (
+      <div className="flex flex-wrap gap-1">
+        <button type="button" className={actionClass} onClick={() => requireLogin('Log in or sign up to save this post.')}>
+          <Bookmark size={16} />
+          Save
+        </button>
+        <button type="button" className={actionClass} onClick={() => requireLogin('Log in or sign up to hide this post.')}>
+          <EyeOff size={16} />
+          Hide
+        </button>
+      </div>
+    )
   }
 
   return (

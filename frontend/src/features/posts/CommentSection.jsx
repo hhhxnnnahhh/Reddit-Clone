@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { createComment } from "../../services/mockCommentService";
 import { usePosts } from "./usePosts";
+import { useLoginPrompt } from "../auth/LoginPromptContext";
 import CommentForm from "./CommentForm";
 import CommentThread from "./CommentThread";
 import styles from "./CommentSection.module.css";
@@ -11,6 +12,7 @@ export default function CommentSection({
   isModerator,
 }) {
   const { comments: allComments } = usePosts();
+  const requireLogin = useLoginPrompt();
   const comments = allComments.filter((comment) => comment.postId === postId);
   const topLevelComments = comments.filter((comment) => !comment.parentCommentId);
   const commentCount = comments.filter((comment) => !comment.isDeleted).length;
@@ -28,6 +30,14 @@ export default function CommentSection({
           placeholder="What are your thoughts?"
           submitLabel="Comment"
         />
+      ) : requireLogin ? (
+        <button
+          type="button"
+          onClick={() => requireLogin("Log in or sign up to comment.")}
+          className="w-full rounded-lg border border-border bg-surface px-4 py-3 text-left text-sm text-muted hover:bg-surface-hover"
+        >
+          Log in or sign up to share your thoughts…
+        </button>
       ) : (
         <p className={styles.empty}>
           <Link to="/login" className="text-link">

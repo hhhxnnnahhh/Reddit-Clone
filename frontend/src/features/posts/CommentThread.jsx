@@ -12,6 +12,7 @@ import {
 
 // import { createComment, editComment, deleteComment } from "../../services/commentService";
 import CommentForm from "./CommentForm";
+import { useLoginPrompt } from "../auth/LoginPromptContext";
 import styles from "./CommentThread.module.css";
 
 function timeAgo(dateString) {
@@ -37,6 +38,7 @@ export default function CommentThread({
   const [isEditing, setIsEditing] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [error, setError] = useState("");
+  const requireLogin = useLoginPrompt();
 
   const isOwner = currentUser && currentUser._id === comment.author?._id;
   const canDelete = isOwner || isModerator;
@@ -117,10 +119,14 @@ export default function CommentThread({
 
       {!isEditing && (
         <div className={styles.actions}>
-          {currentUser && (
+          {(currentUser || requireLogin) && (
             <button
               className={styles.actionBtn}
-              onClick={() => setShowReplyForm((v) => !v)}
+              onClick={() =>
+                currentUser
+                  ? setShowReplyForm((v) => !v)
+                  : requireLogin("Log in or sign up to reply.")
+              }
             >
               💬 Reply
             </button>

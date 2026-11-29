@@ -13,6 +13,7 @@ import { getPostById } from "../services/mockPostService";
 import VoteButton from "../features/posts/VoteButton";
 import CommentSection from "../features/posts/CommentSection";
 import AISummary from "../features/posts/AISummary";
+import { LoginPromptProvider } from "../features/auth/LoginPrompt";
 
 import styles from "./PostDetailsPage.module.css";
 
@@ -37,7 +38,7 @@ function timeAgo(dateString) {
   return `${days} day${days !== 1 ? "s" : ""} ago`;
 }
 
-export default function PostDetailPage({
+function PostDetailContent({
   postId,
   currentUser = null,
   onBack,
@@ -220,5 +221,14 @@ export default function PostDetailPage({
         isModerator={isModerator}
       />
     </main>
+  );
+}
+
+// Wrap the page so any action can ask a logged-out visitor to log in or sign up
+export default function PostDetailPage(props) {
+  return (
+    <LoginPromptProvider>
+      <PostDetailContent {...props} />
+    </LoginPromptProvider>
   );
 }
