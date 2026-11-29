@@ -44,6 +44,7 @@ export default function PostDetailPage({
 }) {
   const navigate = useNavigate();
   const { user, account, posts } = usePosts();
+  
   // Post data
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -193,7 +194,7 @@ export default function PostDetailPage({
             postId={post._id}
             initialScore={post.score ?? 0}
             initialVote={post.userVote ?? 0}
-            disabled={!currentUser}
+            disabled={!user}
           />
 
           <button

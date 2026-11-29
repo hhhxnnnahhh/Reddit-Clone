@@ -22,13 +22,30 @@ function subscribe(onChange) {
 
 export function usePosts() {
   const { user } = useAuth()
+
   const snapshot = useSyncExternalStore(subscribe, getPostSnapshot)
   const data = useMemo(() => readPostData(snapshot), [snapshot])
+
+  const account = getPostAccount(data, user)
+
+  const posts = useMemo(
+    () =>
+      data.posts.map((post) => ({
+        ...post,
+        userVote: account.votes[post.id] ?? 0,
+      })),
+    [data.posts, account.votes]
+  )
+
   return {
-    posts: data.posts,
+    posts,
     communities: data.communities,
-    comments: data.comments,
-    account: getPostAccount(data, user),
+    comments: data.comments.map((comment) => ({
+      ...comment,
+      score: comment.score ?? 0,
+      userVote: account.commentVotes[`${comment.postId}:${comment._id}`] ?? 0,
+    })),
+    account,
     user,
   }
 }

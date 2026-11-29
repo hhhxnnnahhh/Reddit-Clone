@@ -61,6 +61,7 @@ function seedAccounts() {
         authorId: 'me-1',
       })),
       votes: {},
+      commentVotes: {},
     },
   }
 }
@@ -91,7 +92,16 @@ export function getPostSnapshot() {
 }
 
 export function getPostAccount(data, user) {
-  return { saved: [], hidden: [], drafts: [], votes: {}, joined: [], history: [], ...data.accounts[postAccountId(user)] }
+  return {
+    saved: [],
+    hidden: [],
+    drafts: [],
+    votes: {},
+    commentVotes: {},
+    joined: [],
+    history: [],
+    ...data.accounts[postAccountId(user)],
+  }
 }
 
 function updatePostData(user, update) {
@@ -228,6 +238,36 @@ export function setPostVote(user, postId, value) {
     const score = post.upvotes + value - (account.votes[postId] ?? 0)
     account.votes[postId] = value
     data.posts = data.posts.map((item) => item.id === postId ? { ...post, upvotes: score } : item)
+    return { score, userVote: value }
+  })
+}
+
+export function setCommentVote(user, postId, commentId, value) {
+  if (![1, -1, 0].includes(value)) {
+    throw new Error('Invalid vote.')
+  }
+
+  return updatePostData(user, (data, account) => {
+    const comment = data.comments.find(
+      (item) => item._id === commentId && item.postId === postId
+    )
+
+    if (!comment || comment.isDeleted) {
+      throw new Error('Comment not found.')
+    }
+
+    const voteKey = `${postId}:${commentId}`
+    const previousVote = account.commentVotes[voteKey] ?? 0
+    const score = (comment.score ?? 0) + value - previousVote
+
+    account.commentVotes[voteKey] = value
+
+    data.comments = data.comments.map((item) =>
+      item._id === commentId
+        ? { ...item, score }
+        : item
+    )
+
     return { score, userVote: value }
   })
 }

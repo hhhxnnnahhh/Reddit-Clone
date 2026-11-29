@@ -1,28 +1,37 @@
-import { Link } from "react-router-dom";
-import { createComment } from "../../services/mockCommentService";
-import { usePosts } from "./usePosts";
-import CommentForm from "./CommentForm";
-import CommentThread from "./CommentThread";
-import styles from "./CommentSection.module.css";
+
+import { Link } from 'react-router-dom'
+import { createComment } from '../../services/commentService'
+import { usePosts } from './usePosts'
+import CommentForm from './CommentForm'
+import CommentThread from './CommentThread'
+import styles from './CommentSection.module.css'
 
 export default function CommentSection({
   postId,
   currentUser,
   isModerator,
 }) {
-  const { comments: allComments } = usePosts();
-  const comments = allComments.filter((comment) => comment.postId === postId);
-  const topLevelComments = comments.filter((comment) => !comment.parentCommentId);
-  const commentCount = comments.filter((comment) => !comment.isDeleted).length;
+  const { comments: allComments, user } = usePosts()
+
+  const comments = allComments.filter(
+    (comment) => comment.postId === postId
+  )
+
+  const topLevelComments = comments.filter(
+    (comment) => !comment.parentCommentId
+  )
+
+  const commentCount = comments.filter(
+    (comment) => !comment.isDeleted
+  ).length
 
   return (
     <section className={styles.section} aria-label="Comments">
       <h3 className={styles.sectionTitle}>
-        {commentCount} Comment{commentCount !== 1 ? "s" : ""}
+        {commentCount} Comment{commentCount !== 1 ? 's' : ''}
       </h3>
 
-      {/* New comment form */}
-      {currentUser ? (
+      {user ? (
         <CommentForm
           onSubmit={(content) => createComment(postId, content)}
           placeholder="What are your thoughts?"
@@ -32,18 +41,17 @@ export default function CommentSection({
         <p className={styles.empty}>
           <Link to="/login" className="text-link">
             Log in
-          </Link>{" "}
-          or{" "}
+          </Link>{' '}
+          or{' '}
           <Link to="/register" className="text-link">
             sign up
-          </Link>{" "}
+          </Link>{' '}
           to comment.
         </p>
       )}
 
       <hr className={styles.divider} />
 
-      {/* Comment tree */}
       {topLevelComments.length === 0 ? (
         <p className={styles.empty}>
           No comments yet. Be the first to share your thoughts!
@@ -54,7 +62,7 @@ export default function CommentSection({
             <CommentThread
               key={comment._id}
               comment={comment}
-              currentUser={currentUser}
+              currentUser={user}
               isModerator={isModerator}
               allComments={comments}
               postId={postId}
@@ -63,5 +71,5 @@ export default function CommentSection({
         </div>
       )}
     </section>
-  );
+  )
 }
