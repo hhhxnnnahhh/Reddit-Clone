@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   House,
@@ -98,6 +98,31 @@ function ResourceRow({ item }) {
 }
 
 function LeftSidebar({ open, onToggle }) {
+  const [recentCommunities, setRecentCommunities] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('recentCommunities')) || []
+    } catch {
+      return []
+    }
+  })
+
+  useEffect(() => {
+    const syncRecent = () => {
+      try {
+        setRecentCommunities(JSON.parse(localStorage.getItem('recentCommunities')) || [])
+      } catch {
+        setRecentCommunities([])
+      }
+    }
+
+    window.addEventListener('recentCommunitiesUpdated', syncRecent)
+    window.addEventListener('storage', syncRecent)
+    return () => {
+      window.removeEventListener('recentCommunitiesUpdated', syncRecent)
+      window.removeEventListener('storage', syncRecent)
+    }
+  }, [])
+
   return (
     <div className="relative hidden shrink-0 lg:block">
       {open && (
@@ -138,7 +163,31 @@ function LeftSidebar({ open, onToggle }) {
           </Section>
 
           <Section title="Recent">
-            <p className="px-4 py-2 text-sm text-muted">No recent communities yet.</p>
+            {recentCommunities.length === 0 ? (
+              <p className="px-4 py-2 text-sm text-muted">No recent communities yet.</p>
+            ) : (
+              recentCommunities.map((community) => (
+                <NavLink
+                  key={community.name}
+                  to={community.link || `/community/${community.name}`}
+                  className={navLinkClass}
+                >
+                  {community.image ? (
+                    <img
+                      src={community.image}
+                      alt={community.name}
+                      className="h-5 w-5 rounded-full object-cover"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none'
+                      }}
+                    />
+                  ) : (
+                    <Users size={20} />
+                  )}
+                  <span className="truncate">r/{community.name}</span>
+                </NavLink>
+              ))
+            )}
           </Section>
 
           <Section title="Communities">

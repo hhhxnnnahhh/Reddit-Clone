@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PostList from '../features/posts/PostList'
 import { usePosts } from '../features/posts/usePosts'
@@ -11,6 +11,26 @@ function CommunityContent({ community, posts, user, account }) {
   const [modMode, setModMode] = useState(false)
   const isModerator = Boolean(user) && community.moderatorId === postAccountId(user)
   const visible = posts.filter((post) => post.community === `r/${community.name}` && (modMode || !account.hidden.includes(post.id)))
+
+  useEffect(() => {
+    if (!community?.name) return
+    try {
+      const recent = JSON.parse(localStorage.getItem('recentCommunities')) || []
+      const newCommunity = {
+        name: community.name,
+        image: community.avatar || '',
+        link: `/community/${community.name}`,
+      }
+      const updated = [
+        newCommunity,
+        ...recent.filter((c) => c.name.toLowerCase() !== community.name.toLowerCase()),
+      ].slice(0, 5)
+      localStorage.setItem('recentCommunities', JSON.stringify(updated))
+      window.dispatchEvent(new Event('recentCommunitiesUpdated'))
+    } catch (err) {
+      console.error('Failed to save recent community:', err)
+    }
+  }, [community.name, community.avatar])
 
   return (
     <section className="space-y-5">
