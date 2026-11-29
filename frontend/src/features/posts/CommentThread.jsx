@@ -98,7 +98,7 @@ export default function CommentThread({
     if (!window.confirm('Delete this comment?')) return
 
     try {
-      await deleteComment(postId, comment._id)
+      await deleteComment(comment._id)
     } catch (error) {
       setError(error.message)
     }

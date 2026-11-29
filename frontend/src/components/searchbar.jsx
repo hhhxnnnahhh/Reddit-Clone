@@ -8,7 +8,7 @@ function SearchBar({ users }) {
   const [showResults, setShowResults] = useState(false);
 
   const searchRef = useRef(null);
-  const navigate = useNavigate(); 
+  const navigate = useNavigate();
 
   // Fetch communities
   useEffect(() => {
@@ -33,9 +33,9 @@ function SearchBar({ users }) {
       const combinedResults = [...allCommunities, ...allUsers].slice(0, 5); // Limit to 20 total
       setFilteredResults(combinedResults);
     }
-    else{
+    else {
       const lowercasedTerm = searchTerm.toLowerCase();
-      
+
       const filteredCommunities = communities
         .filter(c => c.name && c.name.toLowerCase().includes(lowercasedTerm))
         .map(item => ({ ...item, type: 'community' }));
@@ -81,9 +81,13 @@ function SearchBar({ users }) {
     }
   };
 
-   return (
+  return (
     <div className="search" ref={searchRef}>
-      <img src="../images/search.svg" alt="search" />
+      <img
+        src="/images/reddit-logo.svg"
+        alt="Reddit"
+        className="search-icon"
+      />
       <input
         type="text"
         placeholder="Search Reddit"
@@ -100,13 +104,9 @@ function SearchBar({ users }) {
               {filteredResults.map((item, index) => (
                 <li key={`${item.type}-${index}`} onClick={() => handleItemClick(item)}>
                   <img
-                    src={
-                      item.type === 'community' 
-                        ? (item.avatar || "../images/community-avatar-placeholder.png")
-                        : (item.avatar || "../images/avatar.png")
-                    } 
-                    alt={item.type === 'community' ? item.name : item.username}
-                    className={`community-image`}
+                    src="/images/reddit-logo.svg"
+                    alt="Reddit"
+                    className="search-icon"
                   />
                   <div className="search-item-info">
                     <span className="search-item-name">

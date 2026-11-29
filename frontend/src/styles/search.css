@@ -15,7 +15,7 @@
   --search-remove-active: rgba(0, 0, 0, 0.16);
 }
 
-[data-theme="dark"] {
+.dark {
   /* Dark theme variables for search */
   --search-bg: #2d2d2d;
   --search-hover: #333;
@@ -46,6 +46,16 @@
   color: var(--search-text);
 }
 
+/* Reddit logo - preserve original SVG colors */
+.search-icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: block;
+  object-fit: contain;
+  filter: none !important;
+}
+
 .search-input {
   border: none;
   outline: none;
@@ -62,12 +72,6 @@
 
 .search:hover {
   background-color: var(--search-hover);
-}
-
-/* Dark mode icon fix for search icon */
-[data-theme="dark"] .search img {
-  filter: invert(1) brightness(1.5);
-  transition: filter 0.3s ease;
 }
 
 /* ============================= */
@@ -214,9 +218,18 @@
   color: var(--search-placeholder);
 }
 
+.search .search-icon {
+  width: 22px !important;
+  height: 22px !important;
+  display: block !important;
+  flex-shrink: 0 !important;
+  object-fit: contain;
+  filter: none !important;
+  opacity: 1 !important;
+}
 /* Dark mode fix for community/user avatars (keep them normal) */
-[data-theme="dark"] .community-image,
-[data-theme="dark"] .search-result-avatar {
+.dark .community-image,
+.dark .search-result-avatar {
   filter: none !important;
 }
 

@@ -26,9 +26,11 @@ function Navbar() {
 
       <form onSubmit={handleSearch} className="mx-auto w-full min-w-0 max-w-[700px]">
         <div className="relative">
-          <span className="absolute left-2 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-primary font-bold text-white sm:flex">
-            r
-          </span>
+          <img
+            src="/images/reddit-logo.svg"
+            alt="Reddit"
+            className="absolute left-2 top-1/2 hidden h-8 w-8 -translate-y-1/2 object-contain sm:block"
+          />
           <input
             type="text"
             value={query}
@@ -42,11 +44,18 @@ function Navbar() {
       <div className="flex items-center gap-1">
         {user ? (
           <>
-            <button type="button" aria-label="Advertise" className={iconButtonClass}>
+            <a
+              href="https://ads.reddit.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Advertise"
+              title="Advertise on Reddit"
+              className={iconButtonClass}
+            >
               <span className="flex h-5 w-6 items-center justify-center rounded-md border-2 border-current text-[9px] font-bold">
                 AD
               </span>
-            </button>
+            </a>
             <button type="button" aria-label="Chat" className={iconButtonClass}>
               <MessageCircle size={22} />
             </button>
