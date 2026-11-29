@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { mockUsers } from '../../data/mockUsers';
 import PostCard from '../../features/posts/PostCard';
 import { usePosts } from '../../features/posts/usePosts';
@@ -82,6 +82,52 @@ function ProfilePage() {
     }
   }
 
+  function renderProfileComment(comment) {
+    const parentPost = posts.find((p) => p.id === comment.postId);
+    const postUrl = parentPost ? `/post/${encodeURIComponent(parentPost.id)}` : null;
+
+    return (
+      <div className="profile-post" key={comment._id}>
+        <div className="post-community mb-2 flex flex-wrap items-center gap-1.5 text-xs">
+          {parentPost ? (
+            <>
+              <Link
+                to={`/community/${encodeURIComponent(parentPost.community.replace(/^r\//, ''))}`}
+                className="font-bold hover:underline"
+              >
+                {parentPost.community}
+              </Link>
+              <span>•</span>
+              <span>Commented on</span>
+              <Link
+                to={postUrl}
+                className="font-semibold text-[var(--primary,#ff4500)] hover:underline"
+              >
+                "{parentPost.title}"
+              </Link>
+            </>
+          ) : (
+            <span>Commented on an unavailable post</span>
+          )}
+          {comment.createdAt && (
+            <>
+              <span>•</span>
+              <span>{new Date(comment.createdAt).toLocaleDateString()}</span>
+            </>
+          )}
+        </div>
+
+        {postUrl ? (
+          <Link to={postUrl} className="block rounded-md p-1 -m-1 hover:bg-surface-hover transition-colors">
+            <p className="post-content m-0">{comment.content}</p>
+          </Link>
+        ) : (
+          <p className="post-content m-0">{comment.content}</p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="profile-page">
       {/* Profile Header */}
@@ -138,11 +184,7 @@ function ProfilePage() {
 
             <h3>Comments</h3>
             {userComments.length > 0 ? (
-              userComments.map((comment) => (
-                <div className="profile-post" key={comment._id}>
-                  <p>{comment.content}</p>
-                </div>
-              ))
+              userComments.map((comment) => renderProfileComment(comment))
             ) : (
               <p>No comments yet.</p>
             )}
@@ -166,11 +208,7 @@ function ProfilePage() {
           <div>
             <h2>Comments</h2>
             {userComments.length > 0 ? (
-              userComments.map((comment) => (
-                <div className="profile-post" key={comment._id}>
-                  <p>{comment.content}</p>
-                </div>
-              ))
+              userComments.map((comment) => renderProfileComment(comment))
             ) : (
               <p>No comments yet.</p>
             )}
@@ -238,7 +276,11 @@ function ProfilePage() {
           <div>
             <h2>History</h2>
             {historyPosts.length > 0 && (
-              <button type="button" onClick={handleClearHistory} className="mb-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-hover">
+              <button
+                type="button"
+                onClick={handleClearHistory}
+                className="mb-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-hover"
+              >
                 Clear History
               </button>
             )}
@@ -247,7 +289,9 @@ function ProfilePage() {
               historyPosts.map((post) => (
                 <div key={post.id}>
                   <PostCard post={post} user={signedInUser} account={account} />
-                  <p className="post-community">Viewed on: {new Date(post.viewedAt).toLocaleString()}</p>
+                  <p className="post-community">
+                    Viewed on: {new Date(post.viewedAt).toLocaleString()}
+                  </p>
                 </div>
               ))
             ) : (

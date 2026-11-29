@@ -28,6 +28,11 @@ import Explore from './pages/Explore'
 import Community from './pages/community'
 import CreateCommunityPopup from './components/create-community'
 
+// New pages: Games, Manage Communities, Resources
+import GamesPage from './pages/GamesPage'
+import ManageCommunitiesPage from './pages/ManageCommuntesPage'
+import ResourcePage from './pages/ResourcePage'
+
 function NotFound() {
   return (
     <div className="rounded border border-border bg-surface p-4">
@@ -61,8 +66,14 @@ function App() {
       </Route>
       <Route element={<Layout />}>
         <Route path="/" element={<PostFeedPage />} />
+        <Route path="/popular" element={<PostFeedPage />} />
+        <Route path="/news" element={<PostFeedPage />} />
+        <Route path="/games" element={<GamesPage />} />
+        <Route path="/resources/:slug" element={<ResourcePage />} />
+
         <Route path="/post/:postId" element={<PostDetailRoute />} />
         <Route path="/communities" element={<Explore />} />
+        <Route path="/communities/manage" element={<ManageCommunitiesPage />} />
         <Route path="/explore" element={<Navigate to="/communities" replace />} />
         <Route path="/community/:name" element={<Community />} />
 

@@ -33,22 +33,22 @@ const mainLinks = [
 ]
 
 const resources = [
-  { label: 'About Reddit', icon: Info },
-  { label: 'Advertise', icon: Megaphone },
-  { label: 'Developer Platform', icon: Hexagon },
-  { label: 'Reddit Pro', icon: ChartPie, badge: 'BETA' },
-  { label: 'Help', icon: CircleHelp },
-  { label: 'Blog', icon: BookOpen },
-  { label: 'Careers', icon: Briefcase },
+  { label: 'About Reddit', icon: Info, to: '/resources/about' },
+  { label: 'Advertise', icon: Megaphone, to: '/resources/advertise' },
+  { label: 'Developer Platform', icon: Hexagon, to: '/resources/developer-platform' },
+  { label: 'Reddit Pro', icon: ChartPie, badge: 'BETA', to: '/resources/reddit-pro' },
+  { label: 'Help', icon: CircleHelp, to: '/resources/help' },
+  { label: 'Blog', icon: BookOpen, to: '/resources/blog' },
+  { label: 'Careers', icon: Briefcase, to: '/resources/careers' },
   { label: 'Press', icon: Mic, href: 'https://www.redditinc.com/press' },
-  { label: 'Best of Reddit', icon: Rocket },
+  { label: 'Best of Reddit', icon: Rocket, to: '/resources/best-of-reddit' },
 ]
 
 const policies = [
-  { label: 'Reddit Rules', icon: BookOpen },
-  { label: 'Privacy Policy', icon: BookOpen },
+  { label: 'Reddit Rules', icon: BookOpen, to: '/resources/rules' },
+  { label: 'Privacy Policy', icon: BookOpen, to: '/resources/privacy' },
   { label: 'User Agreement', icon: BookOpen, href: 'https://www.redditinc.com/policies/user-agreement' },
-  { label: 'Accessibility', icon: Accessibility },
+  { label: 'Accessibility', icon: Accessibility, to: '/resources/accessibility' },
 ]
 
 const rowClass = 'flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-sm hover:bg-surface-hover'
@@ -90,6 +90,15 @@ function ResourceRow({ item }) {
       </a>
     )
   }
+
+  if (item.to) {
+    return (
+      <NavLink to={item.to} className={navLinkClass}>
+        {content}
+      </NavLink>
+    )
+  }
+
   return (
     <button type="button" className={rowClass}>
       {content}
@@ -156,10 +165,10 @@ function LeftSidebar({ open, onToggle }) {
           </Section>
 
           <Section title="Custom feeds">
-            <button type="button" className={rowClass}>
+            <NavLink to="/communities" className={navLinkClass}>
               <Plus size={20} />
-              Create Custom Feed
-            </button>
+              Browse Custom Feeds
+            </NavLink>
           </Section>
 
           <Section title="Recent">
@@ -191,7 +200,7 @@ function LeftSidebar({ open, onToggle }) {
           </Section>
 
           <Section title="Communities">
-            <NavLink to="/communities" className={navLinkClass}>
+            <NavLink to="/communities/manage" className={navLinkClass}>
               <Settings size={20} />
               Manage Communities
             </NavLink>
