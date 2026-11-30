@@ -32,6 +32,8 @@ import CreateCommunityPopup from './components/create-community'
 import GamesPage from './pages/GamesPage'
 import ManageCommunitiesPage from './pages/ManageCommuntesPage'
 import ResourcePage from './pages/ResourcePage'
+import NotificationsPage from './pages/NotificationsPage'
+import AdvertisePage from './pages/AdvertisePage'
 
 function NotFound() {
   return (
@@ -70,6 +72,7 @@ function App() {
         <Route path="/news" element={<PostFeedPage />} />
         <Route path="/games" element={<GamesPage />} />
         <Route path="/resources/:slug" element={<ResourcePage />} />
+        <Route path="/advertise" element={<AdvertisePage />} />
 
         <Route path="/post/:postId" element={<PostDetailRoute />} />
         <Route path="/communities" element={<Explore />} />
@@ -89,6 +92,7 @@ function App() {
           <Route path="/create-community" element={<Navigate to="/communities/create" replace />} />
           <Route path="/settings/profile" element={<EditProfilePage />} />
           <Route path="/settings/display" element={<DisplayModePage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/drafts" element={<DraftsPage />} />
           <Route path="/submit" element={<PostEditorPage />} />
           <Route path="/post/:postId/edit" element={<PostEditorPage />} />

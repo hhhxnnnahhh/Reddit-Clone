@@ -44,10 +44,8 @@ function Navbar() {
       <div className="flex items-center gap-1">
         {user ? (
           <>
-            <a
-              href="https://ads.reddit.com"
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              to="/advertise"
               aria-label="Advertise"
               title="Advertise on Reddit"
               className={iconButtonClass}
@@ -55,7 +53,7 @@ function Navbar() {
               <span className="flex h-5 w-6 items-center justify-center rounded-md border-2 border-current text-[9px] font-bold">
                 AD
               </span>
-            </a>
+            </Link>
             <button type="button" aria-label="Chat" className={iconButtonClass}>
               <MessageCircle size={22} />
             </button>
@@ -67,9 +65,14 @@ function Navbar() {
               <SquarePlus size={22} />
               <span className="hidden sm:inline">Create</span>
             </Link>
-            <button type="button" aria-label="Notifications" className={iconButtonClass}>
+            <Link
+              to="/notifications"
+              aria-label="Notifications"
+              className={`${iconButtonClass} relative`}
+            >
               <Bell size={22} />
-            </button>
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
+            </Link>
           </>
         ) : (
           <Link

@@ -4,6 +4,7 @@ import { Bookmark, EyeOff, Shirt, FileText, Moon, LogOut, Settings, Orbit } from
 import Avatar from './Avatar'
 import { useTheme } from './ThemeContext'
 import { useAuth } from '../features/auth/AuthContext'
+import { useKarma } from './karma'
 
 const itemClass =
   'flex w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-surface-hover'
@@ -22,6 +23,7 @@ function UserMenu() {
   const menuRef = useRef(null)
   const { user, logout } = useAuth()
   const { theme, toggleTheme } = useTheme()
+  const karma = useKarma()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -79,8 +81,10 @@ function UserMenu() {
               <Link to={`/user/${user.username}`} onClick={closeMenu} className={itemClass}>
                 <AvatarWithDot user={user} size={36} />
                 <span>
-                  <span className="block font-medium">View Profile</span>
-                  <span className="block text-xs text-muted">u/{user.username}</span>
+                  <span className="block font-medium">u/{user.username}</span>
+                  <span className="block text-xs text-muted">
+                    {karma.total.toLocaleString()} karma
+                  </span>
                 </span>
               </Link>
               <Link to="/avatar" onClick={closeMenu} className={itemClass}>

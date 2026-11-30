@@ -4,6 +4,7 @@ import { mockUsers } from '../../data/mockUsers';
 import PostCard from '../../features/posts/PostCard';
 import { usePosts } from '../../features/posts/usePosts';
 import { clearPostHistory, postAccountId } from '../../services/postStore';
+import { calculateKarma } from '../../shared/karma';
 import './ProfilePage.css';
 
 // Find the user from the URL: first in the mock data, then the logged-in user
@@ -49,6 +50,9 @@ function ProfilePage() {
   }
 
   const isOwnProfile = user.id === postAccountId(signedInUser);
+  const karma = isOwnProfile
+    ? calculateKarma(posts, comments, user.id)
+    : { postKarma: 0, commentKarma: 0, total: user.karma };
   const tabs = [
     'Overview',
     'Posts',
@@ -147,8 +151,18 @@ function ProfilePage() {
 
           <div className="profile-stats">
             <span>
-              <strong>{user.karma}</strong> Karma
+              <strong>{karma.total.toLocaleString()}</strong> Karma
             </span>
+            {isOwnProfile && (
+              <>
+                <span>
+                  <strong>{karma.postKarma.toLocaleString()}</strong> Post karma
+                </span>
+                <span>
+                  <strong>{karma.commentKarma.toLocaleString()}</strong> Comment karma
+                </span>
+              </>
+            )}
             <span>Cake day: {user.cakeDay}</span>
           </div>
         </div>
