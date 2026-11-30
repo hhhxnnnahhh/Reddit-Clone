@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { findProfile } from '../../services/profileDirectory';
 import PostCard from '../../features/posts/PostCard';
 import { usePosts } from '../../features/posts/usePosts';
-import { clearPostHistory, postAccountId } from '../../services/postStore';
+import { clearPostHistory, communityPath, postAccountId } from '../../services/postStore';
 import { calculateKarma } from '../../shared/karma';
 import TrophyCase from '../../features/trophies/TrophyCase';
 import './ProfilePage.css';
@@ -62,48 +62,43 @@ function ProfilePage() {
   }
 
   function renderProfileComment(comment) {
-    const parentPost = posts.find((p) => p.id === comment.postId);
+    const parentPost = posts.find((post) => post.id === comment.postId);
     const postUrl = parentPost ? `/post/${encodeURIComponent(parentPost.id)}` : null;
 
     return (
-      <div className="profile-post" key={comment._id}>
-        <div className="post-community mb-2 flex flex-wrap items-center gap-1.5 text-xs">
-          {parentPost ? (
-            <>
-              <Link
-                to={`/community/${encodeURIComponent(parentPost.community.replace(/^r\//, ''))}`}
-                className="font-bold hover:underline"
-              >
-                {parentPost.community}
-              </Link>
-              <span>•</span>
-              <span>Commented on</span>
-              <Link
-                to={postUrl}
-                className="font-semibold text-[var(--primary,#ff4500)] hover:underline"
-              >
-                "{parentPost.title}"
-              </Link>
-            </>
-          ) : (
-            <span>Commented on an unavailable post</span>
+      <article className="profile-post" key={comment._id}>
+        <div className="mb-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+          {parentPost && (
+            <Link
+              to={communityPath(parentPost.community.replace(/^r\//, ''))}
+              className="font-semibold hover:underline"
+            >
+              {parentPost.community}
+            </Link>
           )}
           {comment.createdAt && (
-            <>
-              <span>•</span>
-              <span>{new Date(comment.createdAt).toLocaleDateString()}</span>
-            </>
+            <time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleDateString()}</time>
           )}
         </div>
+        <p className="mb-2 wrap-break-word">
+          <span className="mr-1.5 text-sm text-muted">Commented on</span>
+          {parentPost ? (
+            <Link to={postUrl} className="font-semibold text-link underline underline-offset-2">
+              {parentPost.title}
+            </Link>
+          ) : (
+            <span className="text-sm text-muted">an unavailable post</span>
+          )}
+        </p>
 
         {postUrl ? (
           <Link to={postUrl} className="block rounded-md p-1 -m-1 hover:bg-surface-hover transition-colors">
-            <p className="post-content m-0">{comment.content}</p>
+            <p className="m-0 whitespace-pre-wrap wrap-break-word">{comment.content}</p>
           </Link>
         ) : (
-          <p className="post-content m-0">{comment.content}</p>
+          <p className="m-0 whitespace-pre-wrap wrap-break-word">{comment.content}</p>
         )}
-      </div>
+      </article>
     );
   }
 

@@ -34,6 +34,11 @@
     object-fit: cover;
 }
 
+.profile-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .profile-info h1 {
     font-size: 28px;
     margin: 0;
@@ -50,6 +55,7 @@
 
 .profile-stats {
     display: flex;
+    flex-wrap: wrap;
     gap: 20px;
     font-size: 14px;
     color: var(--muted, #777);
