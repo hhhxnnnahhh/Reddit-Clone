@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { MessageCircle, SquarePlus, Bell } from 'lucide-react'
-import { usePosts } from '../features/posts/usePosts'
+import { useAuth } from '../features/auth/AuthContext'
 import UserMenu from './UserMenu'
 
 const iconButtonClass = 'hidden h-10 w-10 items-center justify-center rounded-full hover:bg-surface-hover sm:flex'
@@ -9,8 +9,7 @@ const iconButtonClass = 'hidden h-10 w-10 items-center justify-center rounded-fu
 function Navbar() {
   const [query, setQuery] = useState('')
   const navigate = useNavigate()
-  const { user, account } = usePosts()
-  const unreadCount = account.notifications.filter(({ read }) => !read).length
+  const { user } = useAuth()
 
   function handleSearch(e) {
     e.preventDefault()
@@ -27,9 +26,11 @@ function Navbar() {
 
       <form onSubmit={handleSearch} className="mx-auto w-full min-w-0 max-w-[700px]">
         <div className="relative">
-          <span className="absolute left-2 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-primary font-bold text-white sm:flex">
-            r
-          </span>
+          <img
+            src="/images/reddit-logo.svg"
+            alt="Reddit"
+            className="absolute left-2 top-1/2 hidden h-8 w-8 -translate-y-1/2 object-contain sm:block"
+          />
           <input
             type="text"
             value={query}
@@ -43,14 +44,19 @@ function Navbar() {
       <div className="flex items-center gap-1">
         {user ? (
           <>
-            <Link to="/advertise" aria-label="Advertise" className={iconButtonClass}>
+            <Link
+              to="/advertise"
+              aria-label="Advertise"
+              title="Advertise on Reddit"
+              className={iconButtonClass}
+            >
               <span className="flex h-5 w-6 items-center justify-center rounded-md border-2 border-current text-[9px] font-bold">
                 AD
               </span>
             </Link>
-            <Link to="/chat" aria-label="Chat" className={iconButtonClass}>
+            <button type="button" aria-label="Chat" className={iconButtonClass}>
               <MessageCircle size={22} />
-            </Link>
+            </button>
             <Link
               to="/submit"
               aria-label="Create post"
@@ -59,9 +65,13 @@ function Navbar() {
               <SquarePlus size={22} />
               <span className="hidden sm:inline">Create</span>
             </Link>
-            <Link to="/notifications" aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'} className={`relative ${iconButtonClass}`}>
+            <Link
+              to="/notifications"
+              aria-label="Notifications"
+              className={`${iconButtonClass} relative`}
+            >
               <Bell size={22} />
-              {unreadCount > 0 && <span className="absolute right-1 top-0.5 rounded-full bg-primary px-1.5 text-xs text-white">{unreadCount}</span>}
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
             </Link>
           </>
         ) : (

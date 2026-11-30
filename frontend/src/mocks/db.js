@@ -9,6 +9,8 @@ const seedUsers = [
     bio: '',
     avatarUrl: null,
     interests: [],
+    postKarma: 0,
+    commentKarma: 0,
   },
 ]
 
@@ -29,19 +31,11 @@ export function publicUser(user) {
     bio: user.bio,
     avatarUrl: user.avatarUrl,
     interests: user.interests,
+    postKarma: user.postKarma ?? 0,
+    commentKarma: user.commentKarma ?? 0,
   }
 }
 
-export function listMockProfiles() {
-  const saved = localStorage.getItem('mockUsers')
-  const entries = saved ? JSON.parse(saved) : seedUsers
-  return entries.map(({ id, username, displayName, bio, avatarUrl }) => ({
-    id: `me-${id}`,
-    username,
-    displayName: displayName || username,
-    bio,
-    avatar: avatarUrl,
-    karma: 0,
-    cakeDay: 'Just joined',
-  }))
+export function totalKarma(user) {
+  return (user.postKarma ?? 0) + (user.commentKarma ?? 0)
 }

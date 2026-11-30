@@ -1,4 +1,4 @@
-import { Link, Navigate, Routes, Route, useParams } from 'react-router-dom'
+import { Navigate, Routes, Route, useParams } from 'react-router-dom'
 import Layout from './shared/Layout'
 import RequireAuth from './features/auth/RequireAuth'
 
@@ -27,17 +27,18 @@ import { postAccountId } from './services/postStore'
 import Explore from './pages/Explore'
 import Community from './pages/community'
 import CreateCommunityPopup from './components/create-community'
-import AdvertisePage from './pages/AdvertisePage'
-import ChatPage from './pages/ChatPage'
-import CustomFeedsPage from './pages/CustomFeedsPage'
+
+// New pages: Games, Manage Communities, Resources
 import GamesPage from './pages/GamesPage'
+import ManageCommunitiesPage from './pages/ManageCommuntesPage'
+import ResourcePage from './pages/ResourcePage'
 import NotificationsPage from './pages/NotificationsPage'
+import AdvertisePage from './pages/AdvertisePage'
 
 function NotFound() {
   return (
     <div className="rounded border border-border bg-surface p-4">
-      <h1 className="font-semibold">Page not found</h1>
-      <Link className="mt-2 inline-block text-link hover:underline" to="/">Back to Home</Link>
+      This page has not been built yet.
     </div>
   )
 }
@@ -67,11 +68,15 @@ function App() {
       </Route>
       <Route element={<Layout />}>
         <Route path="/" element={<PostFeedPage />} />
-        <Route path="/popular" element={<PostFeedPage list="popular" />} />
-        <Route path="/news" element={<PostFeedPage list="news" />} />
+        <Route path="/popular" element={<PostFeedPage />} />
+        <Route path="/news" element={<PostFeedPage />} />
         <Route path="/games" element={<GamesPage />} />
+        <Route path="/resources/:slug" element={<ResourcePage />} />
+        <Route path="/advertise" element={<AdvertisePage />} />
+
         <Route path="/post/:postId" element={<PostDetailRoute />} />
         <Route path="/communities" element={<Explore />} />
+        <Route path="/communities/manage" element={<ManageCommunitiesPage />} />
         <Route path="/explore" element={<Navigate to="/communities" replace />} />
         <Route path="/community/:name" element={<Community />} />
 
@@ -83,14 +88,11 @@ function App() {
 
         <Route element={<RequireAuth />}>
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/advertise" element={<AdvertisePage />} />
-          <Route path="/chat" element={<ChatPage />} />
-          <Route path="/feeds" element={<CustomFeedsPage />} />
-          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/communities/create" element={<CreateCommunityPopup />} />
           <Route path="/create-community" element={<Navigate to="/communities/create" replace />} />
           <Route path="/settings/profile" element={<EditProfilePage />} />
           <Route path="/settings/display" element={<DisplayModePage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/drafts" element={<DraftsPage />} />
           <Route path="/submit" element={<PostEditorPage />} />
           <Route path="/post/:postId/edit" element={<PostEditorPage />} />

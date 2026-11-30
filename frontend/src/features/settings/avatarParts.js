@@ -147,6 +147,21 @@ export const outfits = [
     label: 'Fancy',
     set: { hat: 'tophat', top: 'suit', bottom: 'jeans', rightHand: 'none', leftHand: 'none', mouth: 'mustache' },
   },
+  {
+    id: 'princess',
+    label: 'Princess',
+    set: { hat: 'crown', top: 'tee', topColor: 'pink', bottom: 'skirt', rightHand: 'flower', leftHand: 'none', mouth: 'smile', eyes: 'happy' },
+  },
+  {
+    id: 'fairy',
+    label: 'Fairy',
+    set: { hat: 'none', top: 'tank', topColor: 'pink', bottom: 'skirt', rightHand: 'wand', leftHand: 'none', mouth: 'smile', eyes: 'happy' },
+  },
+  {
+    id: 'popstar',
+    label: 'Pop Star',
+    set: { hat: 'cap', top: 'stripes', topColor: 'pink', bottom: 'skirt', rightHand: 'balloon', leftHand: 'none', mouth: 'grin' },
+  },
 ]
 
 export const defaultAvatar = {
