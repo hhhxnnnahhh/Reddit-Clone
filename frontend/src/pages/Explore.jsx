@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import CommunityCard from '../features/communities/CommunityCard'
 import { usePosts } from '../features/posts/usePosts'
 
-const topics = ['All', 'Technology', 'Gaming', 'Art', 'Music', 'Movies', 'Coding', 'Cooking', 'Books', 'Travel', 'Fitness', 'Fashion', 'Science']
+const topics = ['All', 'Technology', 'Gaming', 'Art', 'Music', 'Movies', 'Coding', 'Cooking', 'Books', 'Travel', 'Fitness', 'Fashion', 'Science', 'News']
 
 export default function Explore() {
   const [activeTopic, setActiveTopic] = useState('All')

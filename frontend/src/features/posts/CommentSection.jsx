@@ -1,13 +1,12 @@
 
 import { Link } from 'react-router-dom'
-import { createComment } from '../../services/commentService'
+import { createComment } from '../../services/mockCommentService'
 import { usePosts } from './usePosts'
 import CommentForm from './CommentForm'
 import CommentThread from './CommentThread'
 
 export default function CommentSection({
   postId,
-  currentUser,
   isModerator,
 }) {
   const { comments: allComments, user } = usePosts()

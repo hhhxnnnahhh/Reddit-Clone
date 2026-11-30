@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Target, Users, TrendingUp, Image, MessageSquare, Video } from 'lucide-react'
+import { useAuth } from '../features/auth/AuthContext'
 
 const stats = [
   { value: '100K+', label: 'Active communities' },
@@ -32,6 +33,10 @@ const steps = [
 ]
 
 function AdvertisePage() {
+  const { user } = useAuth()
+  const draftPath = '/advertise/draft'
+  const startPath = user ? draftPath : '/register'
+
   return (
     <div className="min-h-screen bg-page">
       {/* Hero */}
@@ -45,7 +50,8 @@ function AdvertisePage() {
         </p>
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
           <Link
-            to="/register"
+            to={startPath}
+            state={user ? undefined : { from: draftPath }}
             className="rounded-full bg-white px-8 py-3 font-bold text-primary hover:bg-gray-100"
           >
             Get started — it&apos;s free
@@ -116,7 +122,8 @@ function AdvertisePage() {
         <h2 className="mb-3 text-2xl font-bold">Ready to grow on Reddit?</h2>
         <p className="mb-6 text-muted">Create your first campaign in minutes.</p>
         <Link
-          to="/register"
+          to={startPath}
+          state={user ? undefined : { from: draftPath }}
           className="inline-block rounded-full bg-primary px-10 py-3 font-bold text-white hover:bg-primary-hover"
         >
           Start advertising

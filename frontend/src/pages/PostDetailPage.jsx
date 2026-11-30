@@ -245,7 +245,6 @@ export default function PostDetailPage({
       {/* Comments and nested replies */}
       <CommentSection
         postId={post._id}
-        currentUser={currentUser}
         isModerator={isModerator}
       />
     </main>

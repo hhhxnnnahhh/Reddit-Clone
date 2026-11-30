@@ -40,6 +40,7 @@ export function usePosts() {
   return {
     posts,
     communities: data.communities,
+    messages: data.messages,
     comments: data.comments.map((comment) => ({
       ...comment,
       score: comment.score ?? 0,

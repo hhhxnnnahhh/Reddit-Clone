@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { mockUsers } from '../../data/mockUsers';
+import { getProfiles } from '../../services/profileDirectory';
 import './SearchUsersPage.css';
 
 function SearchUsersPage() {
   const [searchTerm, setSearchTerm] = useState('');
 
   // Filter users based on username or display name
-  const filteredUsers = mockUsers.filter((user) =>
+  const filteredUsers = getProfiles().filter((user) =>
     user.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
     user.displayName.toLowerCase().includes(searchTerm.toLowerCase())
   );

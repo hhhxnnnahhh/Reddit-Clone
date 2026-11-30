@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import api from '../../shared/api'
 import AuthCard from './AuthCard'
@@ -66,6 +66,7 @@ function RegisterPage() {
   const [loading, setLoading] = useState(false)
   const [captchaVerified, setCaptchaVerified] = useState(false)
   const navigate = useNavigate()
+  const location = useLocation()
   const { login } = useAuth()
 
   function handleChange(e) {
@@ -98,7 +99,7 @@ function RegisterPage() {
         password: values.password,
       })
       login(response.data.token, response.data.user)
-      navigate('/onboarding/interests')
+      navigate('/onboarding/interests', { state: location.state })
     } catch (error) {
       const data = error.response?.data
       if (data?.errors) {
@@ -192,7 +193,7 @@ function RegisterPage() {
 
       <p className="mt-4 text-sm text-muted">
         Already a redditor?{' '}
-        <Link to="/login" className="font-bold text-link">
+        <Link to="/login" state={location.state} className="font-bold text-link">
           Log In
         </Link>
       </p>

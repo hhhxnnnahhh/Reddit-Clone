@@ -7,13 +7,18 @@ const lists = {
   home: { title: 'Home feed', empty: 'There are no visible posts in your feed.' },
   saved: { title: 'Saved posts', empty: 'Posts you save will appear here.' },
   hidden: { title: 'Hidden posts', empty: 'Posts you hide will appear here.' },
+  popular: { title: 'Popular posts', empty: 'No popular posts yet.' },
+  news: { title: 'Community news', empty: 'No posts in communities tagged News yet.' },
 }
 
 export default function PostFeedPage({ list = 'home' }) {
-  const { posts, account, user } = usePosts()
-  const visiblePosts = list === 'home'
-    ? posts.filter(({ id }) => !account.hidden.includes(id))
-    : posts.filter(({ id }) => account[list].includes(id))
+  const { posts, communities, account, user } = usePosts()
+  const newsCommunities = new Set(communities.filter(({ topics }) => topics.includes('News')).map(({ name }) => `r/${name}`))
+  const visiblePosts = posts.filter((post) => {
+    if (list === 'saved' || list === 'hidden') return account[list].includes(post.id)
+    if (account.hidden.includes(post.id)) return false
+    return list !== 'news' || newsCommunities.has(post.community)
+  })
 
   return (
     <section>
@@ -25,7 +30,7 @@ export default function PostFeedPage({ list = 'home' }) {
           </Link>
         )}
       </div>
-      <PostList posts={visiblePosts} account={account} user={user} empty={lists[list].empty} />
+      <PostList posts={visiblePosts} account={account} user={user} empty={lists[list].empty} defaultSort={list === 'popular' ? 'top' : 'new'} />
     </section>
   )
 }

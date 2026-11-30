@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { mockUsers } from '../../data/mockUsers';
+import { findProfile } from '../../services/profileDirectory';
 import PostCard from '../../features/posts/PostCard';
 import { usePosts } from '../../features/posts/usePosts';
 import { clearPostHistory, postAccountId } from '../../services/postStore';
@@ -8,35 +8,9 @@ import { calculateKarma } from '../../shared/karma';
 import TrophyCase from '../../features/trophies/TrophyCase';
 import './ProfilePage.css';
 
-// Find the user from the URL: first in the mock data, then the logged-in user
-function findUser(username) {
-  const mockUser = mockUsers.find(
-    (u) => u.username.toLowerCase() === username.toLowerCase()
-  );
-  if (mockUser) return mockUser;
-
-  try {
-    const savedUser = JSON.parse(localStorage.getItem('user'));
-    if (savedUser && savedUser.username.toLowerCase() === username.toLowerCase()) {
-      return {
-        id: `me-${savedUser.id}`,
-        username: savedUser.username,
-        displayName: savedUser.displayName || savedUser.username,
-        avatar: savedUser.avatarUrl || '',
-        bio: savedUser.bio || 'No bio yet.',
-        karma: 0,
-        cakeDay: 'Just joined',
-      };
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 function ProfilePage() {
   const { username } = useParams();
-  const user = findUser(username);
+  const user = findProfile(username);
   const { posts, comments, account, user: signedInUser } = usePosts();
   const [activeTab, setActiveTab] = useState('Overview');
   const [historyError, setHistoryError] = useState('');

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import api from '../../shared/api'
 import AuthCard from './AuthCard'
 import { useAuth } from './AuthContext'
@@ -11,6 +11,7 @@ function InterestsPage() {
   const [loading, setLoading] = useState(false)
   const { updateUser } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
 
   function toggleInterest(topic) {
     setSelected((current) =>
@@ -24,7 +25,7 @@ function InterestsPage() {
     try {
       const response = await api.post('/me/interests', { interests: selected })
       updateUser(response.data.user)
-      navigate('/')
+      navigate(location.state?.from || '/')
     } catch (err) {
       setError(err.response?.data?.message || 'Something went wrong. Try again.')
     } finally {
@@ -60,7 +61,7 @@ function InterestsPage() {
       )}
 
       <div className="flex items-center justify-between">
-        <Link to="/" className="text-sm font-bold text-link">
+        <Link to={location.state?.from || '/'} className="text-sm font-bold text-link">
           Skip
         </Link>
         <button

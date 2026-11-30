@@ -5,8 +5,9 @@ import {
   createComment,
   editComment,
   deleteComment,
-} from '../../services/commentService'
+} from '../../services/mockCommentService'
 import { setCommentVote } from '../../services/postStore'
+import { useLoginPrompt } from '../auth/LoginPromptContext'
 import CommentForm from './CommentForm'
 
 const UpIcon = () => (
@@ -48,6 +49,7 @@ export default function CommentThread({
   const [isEditing, setIsEditing] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [error, setError] = useState('')
+  const requireLogin = useLoginPrompt()
 
   const isOwner =
     currentUser && `me-${currentUser.id}` === comment.author?._id
@@ -63,7 +65,10 @@ export default function CommentThread({
   const score = comment.score ?? 0
 
   function handleVote(value) {
-    if (!currentUser) return
+    if (!currentUser) {
+      requireLogin?.('Log in or sign up to vote.')
+      return
+    }
 
     const newVote = userVote === value ? 0 : value
 
@@ -98,7 +103,7 @@ export default function CommentThread({
     if (!window.confirm('Delete this comment?')) return
 
     try {
-      await deleteComment(comment._id)
+      await deleteComment(postId, comment._id)
     } catch (error) {
       setError(error.message)
     }
@@ -187,7 +192,7 @@ export default function CommentThread({
                   : 'text-muted hover:text-upvote'
               } disabled:cursor-not-allowed disabled:opacity-50`}
               onClick={() => handleVote(1)}
-              disabled={!currentUser}
+              disabled={!currentUser && !requireLogin}
               aria-label="Upvote comment"
               aria-pressed={userVote === 1}
               title="Upvote"
@@ -207,7 +212,7 @@ export default function CommentThread({
                   : 'text-muted hover:text-downvote'
               } disabled:cursor-not-allowed disabled:opacity-50`}
               onClick={() => handleVote(-1)}
-              disabled={!currentUser}
+              disabled={!currentUser && !requireLogin}
               aria-label="Downvote comment"
               aria-pressed={userVote === -1}
               title="Downvote"
@@ -217,11 +222,11 @@ export default function CommentThread({
           </div>
 
           {/* Reply */}
-          {currentUser && (
+          {(currentUser || requireLogin) && (
             <button
               type="button"
               className="inline-flex min-h-[30px] items-center justify-center gap-1.5 rounded-full bg-surface-hover px-3 text-xs font-bold text-muted transition-colors hover:bg-border hover:text-primary"
-              onClick={() => setShowReplyForm((v) => !v)}
+              onClick={() => currentUser ? setShowReplyForm((v) => !v) : requireLogin('Log in or sign up to reply.')}
             >
               <Reply size={15} strokeWidth={2.5} />
               <span>Reply</span>

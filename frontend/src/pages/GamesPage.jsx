@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import WebDevelopmentQuiz from './WebDevelopmentQuiz';
 
 const PALETTE = ['#ff4500', '#ffa800', '#ffd635', '#00a368', '#3690ea', '#b44ac0', '#1c1c1c', '#ffffff'];
 const GRID_SIZE = 16;
@@ -54,7 +55,7 @@ export default function GamesPage() {
       </div>
 
       <div
-        className="grid w-fit gap-0.5 rounded-xl border border-border bg-border p-2 shadow-sm"
+        className="grid w-full max-w-[27rem] gap-0.5 rounded-xl border border-border bg-border p-2 shadow-sm"
         style={{ gridTemplateColumns: `repeat(${GRID_SIZE}, minmax(0, 1fr))` }}
       >
         {pixels.map((color, idx) => (
@@ -64,10 +65,11 @@ export default function GamesPage() {
             aria-label={`Tile ${idx + 1}`}
             onClick={() => handlePaint(idx)}
             style={{ backgroundColor: color }}
-            className="size-5 sm:size-6 transition-opacity hover:opacity-80"
+            className="aspect-square min-w-0 transition-opacity hover:opacity-80"
           />
         ))}
       </div>
+      <WebDevelopmentQuiz />
     </section>
   );
 }

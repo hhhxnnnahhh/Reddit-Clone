@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { useLoginPrompt } from "../auth/LoginPromptContext";
 
 // Temporary mock service for frontend testing
 import { votePost } from "../../services/mockPostService";
@@ -41,8 +42,13 @@ export default function VoteButton({
   const [vote, setVote] = useState(initialVote);
   const [score, setScore] = useState(initialScore);
   const [loading, setLoading] = useState(false);
+  const requireLogin = useLoginPrompt();
 
   async function handleVote(value) {
+    if (disabled && requireLogin) {
+      requireLogin("Log in or sign up to vote.");
+      return;
+    }
     if (disabled || loading) return;
 
     const previousVote = vote;
@@ -83,7 +89,7 @@ export default function VoteButton({
           vote === 1 ? "text-upvote" : "text-muted"
         }`}
         onClick={() => handleVote(1)}
-        disabled={disabled || loading}
+        disabled={(disabled && !requireLogin) || loading}
         title="Upvote"
         aria-label="Upvote"
         aria-pressed={vote === 1}
@@ -109,7 +115,7 @@ export default function VoteButton({
           vote === -1 ? "text-downvote" : "text-muted"
         }`}
         onClick={() => handleVote(-1)}
-        disabled={disabled || loading}
+        disabled={(disabled && !requireLogin) || loading}
         title="Downvote"
         aria-label="Downvote"
         aria-pressed={vote === -1}

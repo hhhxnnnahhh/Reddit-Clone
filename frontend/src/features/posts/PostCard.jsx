@@ -2,6 +2,7 @@
 import { MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PostActions from './PostActions'
+import { useLoginPrompt } from '../auth/LoginPromptContext'
 import { communityPath, setPostVote } from '../../services/postStore'
 
 // Upvote icon
@@ -26,9 +27,13 @@ export default function PostCard({
 }) {
   const postUrl = `/post/${post.id}`
   const userVote = post.userVote ?? 0
+  const requireLogin = useLoginPrompt()
 
   function handleVote(value) {
-    if (!user) return
+    if (!user) {
+      requireLogin?.('Log in or sign up to vote.')
+      return
+    }
 
     const newVote = userVote === value ? 0 : value
 
@@ -76,7 +81,7 @@ export default function PostCard({
           <button
             type="button"
             onClick={() => handleVote(1)}
-            disabled={!user}
+            disabled={!user && !requireLogin}
             title="Upvote"
             aria-label="Upvote"
             aria-pressed={userVote === 1}
@@ -95,7 +100,7 @@ export default function PostCard({
           <button
             type="button"
             onClick={() => handleVote(-1)}
-            disabled={!user}
+            disabled={!user && !requireLogin}
             title="Downvote"
             aria-label="Downvote"
             aria-pressed={userVote === -1}

@@ -1,6 +1,6 @@
 
 import { Link, useSearchParams } from 'react-router-dom';
-import { mockUsers } from '../../data/mockUsers';
+import { getProfiles } from '../../services/profileDirectory';
 import CommunityCard from '../../features/communities/CommunityCard';
 import { usePosts } from '../../features/posts/usePosts';
 import './SearchResultsPage.css';
@@ -11,9 +11,10 @@ function SearchResultsPage() {
   const searchTerm = searchParams.get('q') || '';
 
   const query = searchTerm.trim().toLowerCase().replace(/^r\//, '');
-  const filteredUsers = mockUsers.filter((user) =>
-    user.username.toLowerCase().includes(query) ||
-    user.displayName.toLowerCase().includes(query)
+  const userQuery = query.replace(/^u\//, '');
+  const filteredUsers = getProfiles().filter((user) =>
+    user.username.toLowerCase().includes(userQuery) ||
+    user.displayName.toLowerCase().includes(userQuery)
   );
 
   const { communities, account, user } = usePosts();

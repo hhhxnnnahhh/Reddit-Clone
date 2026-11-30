@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { MessageCircle, SquarePlus, Bell } from 'lucide-react'
-import { useAuth } from '../features/auth/AuthContext'
+import { usePosts } from '../features/posts/usePosts'
+import { getDemoNotifications } from '../services/demoFeatures'
 import UserMenu from './UserMenu'
 
 const iconButtonClass = 'hidden h-10 w-10 items-center justify-center rounded-full hover:bg-surface-hover sm:flex'
@@ -9,7 +10,8 @@ const iconButtonClass = 'hidden h-10 w-10 items-center justify-center rounded-fu
 function Navbar() {
   const [query, setQuery] = useState('')
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, account } = usePosts()
+  const unreadCount = getDemoNotifications(account, user).filter(({ read }) => !read).length
 
   function handleSearch(e) {
     e.preventDefault()
@@ -54,9 +56,9 @@ function Navbar() {
                 AD
               </span>
             </Link>
-            <button type="button" aria-label="Chat" className={iconButtonClass}>
+            <Link to="/chat" aria-label="Chat" className={iconButtonClass}>
               <MessageCircle size={22} />
-            </button>
+            </Link>
             <Link
               to="/submit"
               aria-label="Create post"
@@ -67,11 +69,11 @@ function Navbar() {
             </Link>
             <Link
               to="/notifications"
-              aria-label="Notifications"
+              aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
               className={`${iconButtonClass} relative`}
             >
               <Bell size={22} />
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
+              {unreadCount > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />}
             </Link>
           </>
         ) : (

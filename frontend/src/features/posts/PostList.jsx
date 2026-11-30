@@ -5,10 +5,11 @@ import PostCard from './PostCard'
 
 const controlClass = 'min-h-9 rounded-lg border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-hover disabled:opacity-45'
 
-export default function PostList({ posts, account, user, empty, pageSize = 5, allowModeration }) {
+export default function PostList({ posts, account, user, empty, pageSize = 5, allowModeration, defaultSort = 'new' }) {
   const sortId = useId()
   const [params, setParams] = useSearchParams()
-  const sort = params.get('sort') === 'top' ? 'top' : 'new'
+  const requestedSort = params.get('sort')
+  const sort = ['new', 'top'].includes(requestedSort) ? requestedSort : defaultSort
   const totalPages = Math.max(1, Math.ceil(posts.length / pageSize))
   const requestedPage = Number(params.get('page'))
   const page = Number.isSafeInteger(requestedPage)
@@ -22,7 +23,7 @@ export default function PostList({ posts, account, user, empty, pageSize = 5, al
 
   function changePage(nextPage, nextSort = sort) {
     const next = new URLSearchParams(params)
-    if (nextSort === 'new') next.delete('sort')
+    if (nextSort === defaultSort) next.delete('sort')
     else next.set('sort', nextSort)
     next.delete('page')
     if (nextPage > 1) next.set('page', String(nextPage))
