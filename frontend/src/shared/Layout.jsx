@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom'
 import Navbar from './Navbar'
 import LeftSidebar from './LeftSidebar'
 import RightSidebar from './RightSidebar'
+import TrophyToast from '../features/trophies/TrophyToast'
 
 function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(true)
@@ -19,6 +20,7 @@ function Layout() {
           <RightSidebar />
         </div>
       </div>
+      <TrophyToast />
     </div>
   )
 }

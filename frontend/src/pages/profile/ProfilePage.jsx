@@ -5,6 +5,7 @@ import PostCard from '../../features/posts/PostCard';
 import { usePosts } from '../../features/posts/usePosts';
 import { clearPostHistory, postAccountId } from '../../services/postStore';
 import { calculateKarma } from '../../shared/karma';
+import TrophyCase from '../../features/trophies/TrophyCase';
 import './ProfilePage.css';
 
 // Find the user from the URL: first in the mock data, then the logged-in user
@@ -167,6 +168,8 @@ function ProfilePage() {
           </div>
         </div>
       </div>
+
+      {isOwnProfile && <TrophyCase />}
 
       {/* Navigation Tabs */}
       <div className="profile-tabs">
