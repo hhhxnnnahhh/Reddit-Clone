@@ -20,6 +20,7 @@ import SearchCommunitiesPage from './pages/search/SearchCommunitiesPage'
 
 // Pair 3: post details
 import PostDetailPage from './pages/PostDetailPage'
+import PostEditorPage from './features/posts/PostEditorPage'
 
 function HomePlaceholder() {
   return (
@@ -71,6 +72,10 @@ function App() {
           <Route path="/settings/profile" element={<EditProfilePage />} />
           <Route path="/settings/display" element={<DisplayModePage />} />
           <Route path="/drafts" element={<DraftsPage />} />
+
+          {/* Post creation and editing */}
+          <Route path="/submit" element={<PostEditorPage />} />
+          <Route path="/post/:postId/edit" element={<PostEditorPage />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

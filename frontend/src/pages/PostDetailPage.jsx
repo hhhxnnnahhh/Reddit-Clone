@@ -1,10 +1,6 @@
 
-import { useState, useEffect } from "react";
-
-// Temporary mock service for frontend testing
-import { getPostById } from "../services/mockPostService";
-
-// import { getPostById } from "../services/PostService";
+import { useState } from "react";
+import { usePosts } from "../features/posts/usePosts";
 
 import VoteButton from "../features/posts/VoteButton";
 import CommentSection from "../features/posts/CommentSection";
@@ -38,50 +34,30 @@ export default function PostDetailPage({
   currentUser = null,
   onBack,
 }) {
-  // Post data
-  const [post, setPost] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  // Get posts from the same store used by the post editor
+  const { posts } = usePosts();
 
-  // Fetch post whenever postId changes
-  useEffect(() => {
-    if (!postId) {
-      setPost(null);
-      setError("No post was selected.");
-      setLoading(false);
-      return;
-    }
+  const storedPost = posts.find((item) => item.id === postId);
 
-    let cancelled = false;
-
-    async function fetchPost() {
-      setLoading(true);
-      setError("");
-      setPost(null);
-
-      try {
-        const data = await getPostById(postId);
-
-        if (cancelled) return;
-
-        setPost(data);
-      } catch (err) {
-        if (!cancelled) {
-          setError(err.message || "Failed to load post.");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+  // Adapt the stored post to the format used by this page
+  const post = storedPost
+    ? {
+        ...storedPost,
+        _id: storedPost.id,
+        author: {
+          _id: storedPost.authorId,
+          username: storedPost.authorName,
+        },
+        community: {
+          name: storedPost.community?.replace(/^r\//, ""),
+        },
+        score: storedPost.upvotes ?? 0,
+        commentCount: storedPost.commentsCount ?? 0,
+        userVote: storedPost.userVote ?? 0,
       }
-    }
+    : null;
 
-    fetchPost();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [postId]);
+  const [updatedCommentCount, setUpdatedCommentCount] = useState(null);
 
   // Determine whether the current user is a community moderator
   const moderatorId =
@@ -93,13 +69,8 @@ export default function PostDetailPage({
     Boolean(currentUser) &&
     moderatorId === currentUser._id;
 
-  // Update the displayed comment count when comments change
   function handleCommentCountChange(count) {
-    setPost((previous) =>
-      previous
-        ? { ...previous, commentCount: count }
-        : previous
-    );
+    setUpdatedCommentCount(count);
   }
 
   // Handle navigation back
@@ -111,21 +82,11 @@ export default function PostDetailPage({
     }
   }
 
-  // Loading screen
-  if (loading) {
-    return (
-      <div className={styles.loadingWrapper}>
-        <div className={styles.spinner} />
-        Loading post…
-      </div>
-    );
-  }
-
-  // Error screen
-  if (error || !post) {
+  // Show an error if the post does not exist
+  if (!post) {
     return (
       <div className={styles.errorBox}>
-        <p>⚠️ {error || "Post not found."}</p>
+        <p>⚠️ Post not found.</p>
 
         <button
           className={styles.backBtn}
@@ -200,7 +161,7 @@ export default function PostDetailPage({
                 ?.scrollIntoView({ behavior: "smooth" })
             }
           >
-            💬 {post.commentCount ?? 0} Comments
+            💬 {updatedCommentCount ?? post.commentCount ?? 0} Comments
           </button>
         </div>
       </article>

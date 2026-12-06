@@ -1,15 +1,59 @@
-import { useState } from 'react';
-import { mockUsers } from '../../data/mockUsers';
+
+import { useEffect, useState } from 'react';
 import './SearchUsersPage.css';
+
+const API_URL =
+  import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 function SearchUsersPage() {
   const [searchTerm, setSearchTerm] = useState('');
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  // Filter users based on username or display name
-  const filteredUsers = mockUsers.filter((user) =>
-    user.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.displayName.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  useEffect(() => {
+    const query = searchTerm.trim();
+
+    if (!query) {
+      setUsers([]);
+      setError('');
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    async function searchUsers() {
+      try {
+        setLoading(true);
+        setError('');
+
+        const response = await fetch(
+          `${API_URL}/search/users?q=${encodeURIComponent(query)}`,
+          { signal: controller.signal }
+        );
+
+        if (!response.ok) {
+          throw new Error('User search request failed.');
+        }
+
+        const data = await response.json();
+        setUsers(data);
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          setError('Could not load users. Please try again.');
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    searchUsers();
+
+    return () => controller.abort();
+  }, [searchTerm]);
 
   return (
     <div className="search-users-page">
@@ -27,8 +71,14 @@ function SearchUsersPage() {
       />
 
       <div className="search-users-list">
-        {filteredUsers.length > 0 ? (
-          filteredUsers.map((user) => (
+        {!searchTerm.trim() ? (
+          <p className="no-results">Search for a user by name or username.</p>
+        ) : loading ? (
+          <p className="no-results">Searching users...</p>
+        ) : error ? (
+          <p className="no-results">{error}</p>
+        ) : users.length > 0 ? (
+          users.map((user) => (
             <div className="search-user-card" key={user.id}>
               <div className="user-avatar">
                 {user.username.charAt(0).toUpperCase()}

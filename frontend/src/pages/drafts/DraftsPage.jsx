@@ -1,105 +1,58 @@
-
-import { useState } from 'react';
-import { mockDrafts } from '../../data/mockDrafts';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  getDrafts,
+  deleteDraft,
+} from '../../services/draftsApi';
 import './DraftsPage.css';
 
 function DraftsPage() {
-  const currentUserId = 'user1';
+  const [drafts, setDrafts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const navigate = useNavigate();
 
-  // Get only the current user's drafts
-  const [drafts, setDrafts] = useState(
-    mockDrafts.filter((draft) => draft.authorId === currentUserId)
-  );
+  useEffect(() => {
+    async function loadDrafts() {
+    try {
+      const data = await getDrafts();
+      setDrafts(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
 
-  const [selectedDraft, setSelectedDraft] = useState(null);
+  loadDrafts();
+}, []);
 
   const handleResume = (draft) => {
-    setSelectedDraft(draft);
+    navigate(`/submit?draft=${encodeURIComponent(draft.id)}`);
   };
 
-  // Delete a draft
-  const handleDelete = (draftId) => {
-    setDrafts(drafts.filter((draft) => draft.id !== draftId));
-  };
+  // Delete a draft from the backend
+  const handleDelete = async (draftId) => {
+    try {
+      setDeleteError('');
 
-  if (selectedDraft) {
-    return (
-      <div className="drafts-page">
-        <h1>Edit Draft</h1>
-
-        <form
-          className="draft-editor"
-          onSubmit={(e) => {
-            e.preventDefault();
-
-            setDrafts((previousDrafts) =>
-              previousDrafts.map((draft) =>
-                draft.id === selectedDraft.id
-                  ? {
-                      ...selectedDraft,
-                      updatedAt: new Date().toISOString().slice(0, 10),
-                    }
-                  : draft
-              )
-            );
-
-            setSelectedDraft(null);
-          }}
-        >
-          <label>Post Title</label>
-          <input
-            type="text"
-            value={selectedDraft.title}
-            onChange={(e) =>
-              setSelectedDraft({
-                ...selectedDraft,
-                title: e.target.value,
-              })
-            }
-          />
-
-          <label>Community</label>
-          <input
-            type="text"
-            value={selectedDraft.community}
-            onChange={(e) =>
-              setSelectedDraft({
-                ...selectedDraft,
-                community: e.target.value,
-              })
-            }
-            placeholder="Enter community"
-          />
-
-          <label>Post Content</label>
-          <textarea
-            value={selectedDraft.content}
-            onChange={(e) =>
-              setSelectedDraft({
-                ...selectedDraft,
-                content: e.target.value,
-              })
-            }
-            rows="8"
-          />
-
-          <div className="draft-actions">
-            <button type="submit" className="resume-button">
-              Save Changes
-            </button>
-
-            <button
-              type="button"
-              className="delete-button"
-              onClick={() => setSelectedDraft(null)}
-            >
-              Back to Drafts
-            </button>
-          </div>
-        </form>
-      </div>
+      await deleteDraft(draftId);
+      setDrafts((previousDrafts) =>
+        previousDrafts.filter((draft) => draft.id !== draftId)
     );
+    } catch (err) {
+      setDeleteError(err.message);
+    }
+  };
+  if (loading) {
+  return <div className="drafts-page">Loading drafts...</div>;
   }
+
+  if (error) {
+  return <div className="drafts-page">Error: {error}</div>;
+  }
+  
 
   return (
     <div className="drafts-page">
@@ -109,6 +62,9 @@ function DraftsPage() {
       </div>
 
       <div className="drafts-list">
+        {deleteError && (
+          <p className="error-message">{deleteError}</p>
+            )}
         {drafts.length > 0 ? (
           drafts.map((draft) => (
             <div className="draft-card" key={draft.id}>

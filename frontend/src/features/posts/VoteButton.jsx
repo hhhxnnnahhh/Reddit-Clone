@@ -1,10 +1,8 @@
 
 import { useState } from "react";
 
-// Temporary mock service for frontend testing
-import { votePost } from "../../services/mockPostService";
-
-// import { votePost } from "../../services/postService";
+import { usePosts } from "./usePosts";
+import { setPostVote } from "../../services/postStore";
 
 import styles from "./VoteButton.module.css";
 
@@ -28,43 +26,36 @@ export default function VoteButton({
   initialVote = 0,
   disabled = false,
 }) {
+  const { user } = usePosts();
   const [vote, setVote] = useState(initialVote);
   const [score, setScore] = useState(initialScore);
   const [loading, setLoading] = useState(false);
 
   async function handleVote(value) {
-    if (disabled || loading) return;
+  if (disabled || loading || !user) return;
 
-    // Save the previous state in case the request fails
-    const previousVote = vote;
-    const previousScore = score;
+  const previousVote = vote;
+  const previousScore = score;
 
-    // Clicking the same vote again removes it
-    const newVote = vote === value ? 0 : value;
+  const newVote = vote === value ? 0 : value;
 
-    // Optimistically update the UI
-    const delta = newVote - previousVote;
+  setVote(newVote);
+  setScore(previousScore + newVote - previousVote);
+  setLoading(true);
 
-    setVote(newVote);
-    setScore(previousScore + delta);
-    setLoading(true);
+  try {
+    const data = setPostVote(user, postId, newVote);
 
-    try {
-      const data = await votePost(postId, newVote);
-
-      // Use the confirmed values returned by the service
-      setScore(data.score);
-      setVote(data.userVote);
-    } catch (err) {
-      // Restore the exact previous state
-      setVote(previousVote);
-      setScore(previousScore);
-
-      console.error("Vote failed:", err.message);
-    } finally {
-      setLoading(false);
-    }
+    setScore(data.score);
+    setVote(data.userVote);
+  } catch (err) {
+    setVote(previousVote);
+    setScore(previousScore);
+    console.error("Vote failed:", err.message);
+  } finally {
+    setLoading(false);
   }
+}
 
   const scoreClass = [
     styles.score,

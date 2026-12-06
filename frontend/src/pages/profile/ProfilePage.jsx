@@ -11,6 +11,8 @@ import {
   mockHistory,
 } from '../../data/mockUserActivity';
 import './ProfilePage.css';
+import { usePosts } from '../../features/posts/usePosts';
+import { postAccountId } from '../../services/postStore';
 
 // Find the user from the URL: first in the mock data, then the logged-in user
 function findUser(username) {
@@ -40,7 +42,18 @@ function findUser(username) {
 
 function ProfilePage() {
   const { username } = useParams();
+
+  const {
+  user: signedInUser,
+  posts: storedPosts,
+  account,
+  } = usePosts();
+
   const user = findUser(username);
+
+  const isOwnProfile =
+    signedInUser?.username?.toLowerCase() === username?.toLowerCase();
+
   const [activeTab, setActiveTab] = useState('Overview');
 
   if (!user) {
@@ -63,35 +76,46 @@ function ProfilePage() {
     'History',
   ];
 
-  const userPosts = mockPosts.filter((post) => post.authorId === user.id);
+  const userPosts = isOwnProfile
+  ? storedPosts.filter(
+      (post) => post.authorId === postAccountId(signedInUser)
+    )
+  : mockPosts.filter((post) => post.authorId === user.id);
   const userComments = mockComments.filter(
     (comment) => comment.authorId === user.id
   );
 
-  const savedPosts = mockPosts.filter((post) =>
-    mockSavedPosts.some(
-      (item) => item.userId === user.id && item.postId === post.id
-    )
-  );
+  const savedPosts = isOwnProfile
+  ? storedPosts.filter((post) => account.saved.includes(post.id))
+  : mockPosts.filter((post) =>
+      mockSavedPosts.some(
+        (item) => item.userId === user.id && item.postId === post.id
+      )
+    );
 
-  const hiddenPosts = mockPosts.filter((post) =>
-    mockHiddenPosts.some(
-      (item) => item.userId === user.id && item.postId === post.id
-    )
-  );
+  const hiddenPosts = isOwnProfile
+  ? storedPosts.filter((post) => account.hidden.includes(post.id))
+  : mockPosts.filter((post) =>
+      mockHiddenPosts.some(
+        (item) => item.userId === user.id && item.postId === post.id
+      )
+    );
 
-  const upvotedPosts = mockPosts.filter((post) =>
-    mockUpvotedPosts.some(
-      (item) => item.userId === user.id && item.postId === post.id
-    )
-  );
+  const upvotedPosts = isOwnProfile
+  ? storedPosts.filter((post) => account.votes[post.id] === 1)
+  : mockPosts.filter((post) =>
+      mockUpvotedPosts.some(
+        (item) => item.userId === user.id && item.postId === post.id
+      )
+    );
 
-  const downvotedPosts = mockPosts.filter((post) =>
-    mockDownvotedPosts.some(
-      (item) => item.userId === user.id && item.postId === post.id
-    )
-  );
-
+  const downvotedPosts = isOwnProfile
+  ? storedPosts.filter((post) => account.votes[post.id] === -1)
+  : mockPosts.filter((post) =>
+      mockDownvotedPosts.some(
+        (item) => item.userId === user.id && item.postId === post.id
+      )
+    );
   const historyPosts = mockHistory
     .filter((item) => item.userId === user.id)
     .map((item) => ({
