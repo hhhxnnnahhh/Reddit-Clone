@@ -1,38 +1,38 @@
 
-import { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import PostActions from '../features/posts/PostActions'
-import { usePosts } from '../features/posts/usePosts'
-import { communityPath, recordPostView } from '../services/postStore'
+import { useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
-// Temporary mock service for frontend testing
-import { getPostById } from '../services/mockPostService'
+import { usePosts } from "../features/posts/usePosts";
+import VoteButton from "../features/posts/VoteButton";
+import CommentSection from "../features/posts/CommentSection";
+import AISummary from "../features/posts/AISummary";
+import PostActions from "../features/posts/PostActions";
 
-// import { getPostById } from '../services/PostService'
-
-import VoteButton from '../features/posts/VoteButton'
-import CommentSection from '../features/posts/CommentSection'
-import AISummary from '../features/posts/AISummary'
+import {
+  communityPath,
+  postAccountId,
+  recordPostView,
+} from "../services/postStore";
 
 // Converts a timestamp into a readable relative time
 function timeAgo(dateString) {
-  const date = new Date(dateString)
+  const date = new Date(dateString);
 
   if (Number.isNaN(date.getTime())) {
-    return ''
+    return "";
   }
 
-  const diff = Date.now() - date.getTime()
-  const mins = Math.floor(diff / 60000)
+  const diff = Date.now() - date.getTime();
+  const mins = Math.floor(diff / 60000);
 
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins} min ago`
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
 
-  const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs} hr ago`
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} hr ago`;
 
-  const days = Math.floor(hrs / 24)
-  return `${days} day${days !== 1 ? 's' : ''} ago`
+  const days = Math.floor(hrs / 24);
+  return `${days} day${days !== 1 ? "s" : ""} ago`;
 }
 
 export default function PostDetailPage({
@@ -40,213 +40,199 @@ export default function PostDetailPage({
   currentUser = null,
   onBack,
 }) {
-  const navigate = useNavigate()
-  const { user, account, posts } = usePosts()
+  const navigate = useNavigate();
 
-  // Post data
-  const [post, setPost] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  // Get posts and account information from the shared store
+  const {
+    user,
+    account,
+    posts,
+    communities,
+    comments,
+  } = usePosts();
 
-  // Fetch post whenever postId changes
-  useEffect(() => {
-    if (!postId) {
-      setPost(null)
-      setError('No post was selected.')
-      setLoading(false)
-      return
-    }
+  // Find the selected post
+  const storedPost = posts.find((item) => item.id === postId);
 
-    let cancelled = false
-
-    async function fetchPost() {
-      setLoading(true)
-      setError('')
-      setPost(null)
-
-      try {
-        const data = await getPostById(postId)
-
-        if (cancelled) return
-
-        setPost(data)
-      } catch (err) {
-        if (!cancelled) {
-          setError(err.message || 'Failed to load post.')
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false)
-        }
+  // Adapt the stored post to the format used by the detail page
+  const post = storedPost
+    ? {
+        ...storedPost,
+        _id: storedPost.id,
+        author: {
+          _id: storedPost.authorId,
+          username: storedPost.authorName,
+        },
+        community: {
+          name: storedPost.community?.replace(/^r\//, ""),
+        },
+        score: storedPost.upvotes ?? 0,
+        userVote: storedPost.userVote ?? 0,
       }
-    }
+    : null;
 
-    fetchPost()
+  // Find the community associated with this post
+  const community = storedPost
+    ? communities.find(
+        (item) =>
+          item.name === storedPost.community?.replace(/^r\//, "")
+      )
+    : null;
 
-    return () => {
-      cancelled = true
-    }
-  }, [postId])
-
-  const viewedPostId = post?.id
-
-  useEffect(() => {
-    if (!user || !viewedPostId) return
-
-    try {
-      recordPostView(user, viewedPostId)
-    } catch (error) {
-      console.error('Could not record the post view:', error)
-    }
-  }, [user, viewedPostId])
+  // Check whether the current user is a moderator
+  const viewerId = user
+    ? postAccountId(user)
+    : currentUser?._id;
 
   const isModerator =
-    Boolean(currentUser) &&
-    post?.community?.moderatorId === currentUser._id
+    Boolean(viewerId) &&
+    community?.moderatorId === viewerId;
 
-  const activePost = posts.find(({ id }) => id === postId)
+  // Record the post in the user's viewing history
+  useEffect(() => {
+    if (!user || !storedPost?.id) return;
+
+    try {
+      recordPostView(user, storedPost.id);
+    } catch (error) {
+      console.error("Could not record the post view:", error);
+    }
+  }, [user, storedPost?.id]);
 
   // Handle navigation back
   function handleBack() {
     if (onBack) {
-      onBack()
+      onBack();
     } else {
-      window.history.back()
+      window.history.back();
     }
   }
 
-  // Loading screen
-  if (loading) {
-    return (
-      <div className="flex h-[60vh] items-center justify-center gap-2.5 text-sm text-muted">
-        <div className="h-6 w-6 animate-spin rounded-full border-[3px] border-border border-t-primary" />
-        Loading post…
-      </div>
-    )
-  }
-
-  // Error screen
-  if (error || !post || !activePost) {
+  // Show an error if the post does not exist
+  if (!post) {
     return (
       <div className="mt-20 flex flex-col items-center gap-4 text-center">
         <p className="text-base text-red-500">
-          ⚠️ {error || 'Post not found.'}
+          Post not found.
         </p>
 
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-primary"
+          className="text-sm text-muted hover:text-primary"
           onClick={handleBack}
         >
-          ← Go back
+          Back
         </button>
       </div>
-    )
+    );
   }
+
+  // Calculate the current comment count, including replies
+  const commentCount = comments.filter(
+    (comment) =>
+      comment.postId === post.id && !comment.isDeleted
+  ).length;
 
   return (
     <main className="mx-auto max-w-[740px] px-4 py-5 text-text">
+
       {/* Back button */}
       <button
         type="button"
-        className="mb-3 inline-flex items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-primary"
+        className="mb-3 text-[13px] text-muted hover:text-primary"
         onClick={handleBack}
       >
-        ← Back
+        Back
       </button>
 
       {/* Post details */}
       <article className="mb-4 rounded-lg border border-border bg-surface p-4 shadow-sm">
+
         {/* Post metadata */}
         <div className="mb-2.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-          {post.community && (
+
+          {post.community?.name && (
             <Link
-              className="font-bold text-text transition-colors hover:text-primary hover:underline"
+              className="font-bold text-text hover:text-primary hover:underline"
               to={communityPath(post.community.name)}
             >
               r/{post.community.name}
             </Link>
           )}
 
-          <span>•</span>
+          <span>·</span>
 
-          <span>Posted by u/{post.author?.username}</span>
+          <span>
+            Posted by u/{post.author?.username}
+          </span>
 
-          <span>•</span>
+          <span>·</span>
 
           <span>{timeAgo(post.createdAt)}</span>
 
           {post.edited && (
             <>
-              <span>•</span>
+              <span>·</span>
               <span className="italic">edited</span>
             </>
           )}
         </div>
 
-        {/* Title */}
-        <h1 className="mb-3 text-xl font-bold leading-relaxed text-text">
+        {/* Post title */}
+        <h1 className="mb-3 text-xl font-bold leading-relaxed">
           {post.title}
         </h1>
 
         {/* Post content */}
         {post.content && (
-          <p className="mb-4 break-words whitespace-pre-wrap text-sm leading-relaxed text-text">
+          <p className="mb-4 whitespace-pre-wrap break-words text-sm leading-relaxed">
             {post.content}
           </p>
         )}
 
-        {/* Voting and comment count */}
+        {/* Voting, comments and post actions */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
+
           <VoteButton
-            key={post._id}
-            postId={post._id}
-            initialScore={post.score ?? 0}
-            initialVote={post.userVote ?? 0}
+            key={post.id}
+            postId={post.id}
+            initialScore={post.score}
+            initialVote={post.userVote}
             disabled={!user}
           />
 
           <button
-            className="flex items-center gap-2 rounded-full bg-surface-hover px-3 py-1.5 text-xs font-bold text-muted transition-colors hover:bg-border hover:text-text"
+            type="button"
+            className="flex items-center gap-2 rounded-full bg-surface-hover px-3 py-1.5 text-xs font-bold text-muted hover:bg-border hover:text-text"
             onClick={() =>
               document
                 .querySelector('[aria-label="Comments"]')
                 ?.scrollIntoView({ behavior: "smooth" })
             }
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-4 w-4"
-              aria-hidden="true"
-            >
-              <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z" />
-            </svg>
-
-            <span>{activePost.commentsCount} Comments</span>
+            <span>{commentCount} Comments</span>
           </button>
 
           <PostActions
-            post={post}
+            post={storedPost}
             user={user}
             account={account}
-            onDelete={() => navigate('/', { replace: true })}
+            onDelete={() => navigate("/", { replace: true })}
+            allowModeration={isModerator}
           />
+
         </div>
       </article>
 
       {/* AI-generated post summary */}
-      <AISummary postId={post._id} />
+      <AISummary postId={post.id} />
 
       {/* Comments and nested replies */}
       <CommentSection
-        postId={post._id}
+        postId={post.id}
         isModerator={isModerator}
       />
+
     </main>
-  )
+  );
 }

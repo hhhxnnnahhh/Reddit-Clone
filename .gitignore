@@ -1,4 +1,15 @@
+<<<<<<< HEAD
 
 node_modules/
 backend/node_modules/
 nnode_modules/nbackend/node_modules/
+=======
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+
+backend.zip
+frontend/src.zip
+>>>>>>> 8379b1df0345cfb9cc2e69e0003005cd2506c503

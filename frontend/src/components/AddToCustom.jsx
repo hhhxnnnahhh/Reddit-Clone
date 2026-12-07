@@ -46,7 +46,7 @@ function FeedItem({ feed, communityId, communityName, onFeedUpdate, isCommunityI
           <div className="feed-count">{feed.communities.length} communities</div>
         </div>
       </div>
-      <button 
+      <button
         className={`feed-action-btn ${isInFeed ? "remove" : "add"}`}
         onClick={handleToggleFeed}
         disabled={loading}
@@ -102,7 +102,7 @@ function AddToCustom({ communityId, communityName, onClose }) {
           return { ...feed, communities: newCommunities };
       }));
   };
-  
+
   const handleCreateNewFeed = () => {
       setShowCreateFeedModal(true);
   }
@@ -110,17 +110,17 @@ function AddToCustom({ communityId, communityName, onClose }) {
   const handleCreateFeedSubmit = async ({ name, description, isPrivate, showOnProfile }) => {
     try {
       const randomIndex = Math.floor(Math.random() * 11) + 1;
-      const imageUrl = `../images/custom_feed_default_${randomIndex}.png`;      
+      const imageUrl = `../images/custom_feed_default_${randomIndex}.png`;
       const res = await fetch("/api/customfeeds", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          name, 
-          description, 
-          isPrivate, 
+        body: JSON.stringify({
+          name,
+          description,
+          isPrivate,
           showOnProfile,
-          image: imageUrl, 
-          initialCommunityId: communityId 
+          image: imageUrl,
+          initialCommunityId: communityId
         }),
         credentials: "include",
       });
@@ -136,7 +136,7 @@ function AddToCustom({ communityId, communityName, onClose }) {
       console.error("Error creating custom feed:", err);
       alert(err.message);
     } finally {
-      setShowCreateFeedModal(false); 
+      setShowCreateFeedModal(false);
     }
   };
 
@@ -182,7 +182,7 @@ function AddToCustom({ communityId, communityName, onClose }) {
                 {feeds.map(feed => {
                   // Check if the current communityId is in the feed's communities list
                   const isCommunityInFeed = feed.communities.includes(communityId);
-                  
+
                   return (
                     <FeedItem
                       key={feed._id}
@@ -198,7 +198,7 @@ function AddToCustom({ communityId, communityName, onClose }) {
             ) : (
                 <p>You have no custom feeds. Create one below!</p>
             )}
-            
+
             <button className="create-new-feed-btn" onClick={handleCreateNewFeed}>
                 <img src="../images/plus.svg" alt="create" />
                 Create a custom feed
