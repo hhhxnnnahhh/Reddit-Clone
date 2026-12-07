@@ -1,11 +1,8 @@
 
 import { useState } from "react";
 import { useLoginPrompt } from "../auth/LoginPromptContext";
-
-// Temporary mock service for frontend testing
-import { votePost } from "../../services/mockPostService";
-
-// import { votePost } from "../../services/postService";
+import { usePosts } from "./usePosts";
+import { setPostVote } from "../../services/postStore";
 
 // Upvote icon
 const UpIcon = () => (
@@ -39,33 +36,36 @@ export default function VoteButton({
   initialVote = 0,
   disabled = false,
 }) {
+  const { user } = usePosts();
+  const requireLogin = useLoginPrompt();
+
   const [vote, setVote] = useState(initialVote);
   const [score, setScore] = useState(initialScore);
   const [loading, setLoading] = useState(false);
-  const requireLogin = useLoginPrompt();
 
   async function handleVote(value) {
-    if (disabled && requireLogin) {
-      requireLogin("Log in or sign up to vote.");
+    if (disabled || !user) {
+      if (requireLogin) {
+        requireLogin("Log in or sign up to vote.");
+      }
       return;
     }
-    if (disabled || loading) return;
+
+    if (loading) return;
 
     const previousVote = vote;
     const previousScore = score;
 
-    // Clicking the same vote again removes it
+    // Clicking the same vote again removes it.
     const newVote = vote === value ? 0 : value;
 
-    // Optimistically update the UI
-    const delta = newVote - previousVote;
-
+    // Update the UI immediately.
     setVote(newVote);
-    setScore(previousScore + delta);
+    setScore(previousScore + newVote - previousVote);
     setLoading(true);
 
     try {
-      const data = await votePost(postId, newVote);
+      const data = setPostVote(user, postId, newVote);
 
       setScore(data.score);
       setVote(data.userVote);
@@ -85,11 +85,12 @@ export default function VoteButton({
       aria-label="Vote"
     >
       <button
+        type="button"
         className={`flex items-center justify-center rounded-full p-1 transition-colors hover:bg-border disabled:cursor-not-allowed disabled:opacity-50 ${
           vote === 1 ? "text-upvote" : "text-muted"
         }`}
         onClick={() => handleVote(1)}
-        disabled={(disabled && !requireLogin) || loading}
+        disabled={disabled || !user || loading}
         title="Upvote"
         aria-label="Upvote"
         aria-pressed={vote === 1}
@@ -111,11 +112,12 @@ export default function VoteButton({
       </span>
 
       <button
+        type="button"
         className={`flex items-center justify-center rounded-full p-1 transition-colors hover:bg-border disabled:cursor-not-allowed disabled:opacity-50 ${
           vote === -1 ? "text-downvote" : "text-muted"
         }`}
         onClick={() => handleVote(-1)}
-        disabled={(disabled && !requireLogin) || loading}
+        disabled={disabled || !user || loading}
         title="Downvote"
         aria-label="Downvote"
         aria-pressed={vote === -1}

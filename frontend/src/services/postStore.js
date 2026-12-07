@@ -1,7 +1,6 @@
 import { mockPosts } from '../data/mockPosts'
 import { mockUsers } from '../data/mockUsers'
 import { mockCommunities } from '../data/mockCommunities'
-import { mockDrafts } from '../data/mockDrafts'
 import { mockHiddenPosts, mockSavedPosts } from '../data/mockUserActivity'
 import { mockThreadComments } from '../data/mockThreadComments'
 
@@ -58,10 +57,6 @@ function seedAccounts() {
     'me-1': {
       saved: mockSavedPosts.filter(({ userId }) => userId === 'me-1').map(({ postId }) => postId),
       hidden: mockHiddenPosts.filter(({ userId }) => userId === 'me-1').map(({ postId }) => postId),
-      drafts: mockDrafts.filter(({ authorId }) => authorId === 'user1').map((draft) => ({
-        ...draft,
-        authorId: 'me-1',
-      })),
       votes: {},
       commentVotes: {},
     },
@@ -167,11 +162,10 @@ function findOwnedPost(data, postId, authorId) {
   return post
 }
 
-export function publishPost(user, fields, draftId) {
+export function publishPost(user, fields) {
   return updatePostData(user, (data, account, authorId) => {
     const error = validatePost(fields, data.communities)
     if (error) throw new Error(error)
-    if (draftId && !account.drafts.some(({ id }) => id === draftId)) throw new Error('Draft not found.')
 
     const post = {
       ...postFields(fields),
@@ -182,8 +176,8 @@ export function publishPost(user, fields, draftId) {
       upvotes: 0,
       commentsCount: 0,
     }
+
     data.posts = [post, ...data.posts]
-    account.drafts = account.drafts.filter(({ id }) => id !== draftId)
     return post
   })
 }
@@ -225,25 +219,6 @@ export function deletePost(user, postId, asModerator = false) {
         }
       }
     }
-  })
-}
-
-export function savePostDraft(user, fields, draftId) {
-  updatePostData(user, (data, account, authorId) => {
-    if (draftId && !account.drafts.some(({ id }) => id === draftId)) throw new Error('Draft not found.')
-    const draft = {
-      ...postFields(fields),
-      id: draftId || crypto.randomUUID(),
-      authorId,
-      updatedAt: new Date().toISOString().slice(0, 10),
-    }
-    account.drafts = [draft, ...account.drafts.filter(({ id }) => id !== draft.id)]
-  })
-}
-
-export function deletePostDraft(user, draftId) {
-  updatePostData(user, (data, account) => {
-    account.drafts = account.drafts.filter(({ id }) => id !== draftId)
   })
 }
 
@@ -293,7 +268,7 @@ export function setCommentVote(user, postId, commentId, value) {
 export function createCommunity(user, fields) {
   const name = fields.name.trim()
   if (!/^[a-zA-Z0-9_]{3,21}$/.test(name)) {
-    throw new Error('Use 3–21 letters, numbers, or underscores for the community name.')
+    throw new Error('Use 3 to 21 letters, numbers, or underscores for the community name.')
   }
   if (!fields.description.trim()) throw new Error('Enter a community description.')
 

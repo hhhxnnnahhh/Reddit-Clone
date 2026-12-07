@@ -1,6 +1,9 @@
+
 import { Link, Navigate, Routes, Route, useParams } from 'react-router-dom'
 import Layout from './shared/Layout'
 import RequireAuth from './features/auth/RequireAuth'
+import { useAuth } from './features/auth/AuthContext'
+import { postAccountId } from './services/postStore'
 
 // Pair 1, Member A: auth and settings
 import LoginPage from './features/auth/LoginPage'
@@ -18,17 +21,17 @@ import SearchResultsPage from './pages/search/SearchResultsPage'
 import SearchUsersPage from './pages/search/SearchUsersPage'
 import SearchCommunitiesPage from './pages/search/SearchCommunitiesPage'
 
-// Pair 3: post details
+// Pair 3: posts
 import PostDetailPage from './pages/PostDetailPage'
 import PostFeedPage from './features/posts/PostFeedPage'
 import PostEditorPage from './features/posts/PostEditorPage'
-import { useAuth } from './features/auth/AuthContext'
-import { postAccountId } from './services/postStore'
+
+// Community pages
 import Explore from './pages/Explore'
 import Community from './pages/community'
 import CreateCommunityPopup from './components/create-community'
 
-// New pages: Games, Manage Communities, Resources
+// Other pages
 import GamesPage from './pages/GamesPage'
 import ManageCommunitiesPage from './pages/ManageCommuntesPage'
 import ResourcePage from './pages/ResourcePage'
@@ -42,7 +45,9 @@ function NotFound() {
   return (
     <div className="rounded border border-border bg-surface p-4">
       <h1 className="font-semibold">Page not found</h1>
-      <Link className="mt-2 inline-block text-link hover:underline" to="/">Back to Home</Link>
+      <Link className="mt-2 inline-block text-link hover:underline" to="/">
+        Back to Home
+      </Link>
     </div>
   )
 }
@@ -51,9 +56,17 @@ function NotFound() {
 function PostDetailRoute() {
   const { postId } = useParams()
   const { user } = useAuth()
-  const currentUser = user ? { _id: postAccountId(user), username: user.username } : null
+  const currentUser = user
+    ? { _id: postAccountId(user), username: user.username }
+    : null
 
-  return <PostDetailPage key={`${postId}:${currentUser?._id}`} postId={postId} currentUser={currentUser} />
+  return (
+    <PostDetailPage
+      key={`${postId}:${currentUser?._id}`}
+      postId={postId}
+      currentUser={currentUser}
+    />
+  )
 }
 
 function ProfileAlias() {
@@ -66,10 +79,12 @@ function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+
       <Route element={<RequireAuth />}>
         <Route path="/onboarding/interests" element={<InterestsPage />} />
         <Route path="/avatar" element={<EditAvatarPage />} />
       </Route>
+
       <Route element={<Layout />}>
         <Route path="/" element={<PostFeedPage />} />
         <Route path="/popular" element={<PostFeedPage list="popular" />} />
@@ -79,6 +94,7 @@ function App() {
         <Route path="/advertise" element={<AdvertisePage />} />
 
         <Route path="/post/:postId" element={<PostDetailRoute />} />
+
         <Route path="/communities" element={<Explore />} />
         <Route path="/communities/manage" element={<ManageCommunitiesPage />} />
         <Route path="/explore" element={<Navigate to="/communities" replace />} />
@@ -86,6 +102,7 @@ function App() {
 
         <Route path="/user/:username" element={<ProfilePage />} />
         <Route path="/profile/:username" element={<ProfileAlias />} />
+
         <Route path="/search" element={<SearchResultsPage />} />
         <Route path="/search/users" element={<SearchUsersPage />} />
         <Route path="/search/communities" element={<SearchCommunitiesPage />} />
@@ -101,11 +118,16 @@ function App() {
           <Route path="/settings/display" element={<DisplayModePage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/drafts" element={<DraftsPage />} />
+
+          {/* Post creation and editing */}
           <Route path="/submit" element={<PostEditorPage />} />
           <Route path="/post/:postId/edit" element={<PostEditorPage />} />
+
+          {/* Saved and hidden posts */}
           <Route path="/saved" element={<PostFeedPage list="saved" />} />
           <Route path="/hidden" element={<PostFeedPage list="hidden" />} />
         </Route>
+
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
