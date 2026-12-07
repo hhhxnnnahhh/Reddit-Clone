@@ -1,3 +1,4 @@
+
 const express = require('express');
 const dotenv = require('dotenv');
 const helmet = require('helmet');
@@ -27,18 +28,24 @@ app.use(cors({
 }));
 
 // Routes
-const userRoutes = require('./src/routes/users');
-const searchRoutes = require('./src/routes/search');
-const draftRoutes = require('./src/routes/drafts');
-const communitiesRoutes = require('./src/routes/communities');
-const membershipsRouter = require('./src/routes/membershipRoute');
+const userRoutes = require('./routes/users');
+const searchRoutes = require('./routes/search');
+const draftRoutes = require('./routes/drafts');
+
+// Temporarily disabled: ES Module routes
+// const communitiesRoutes = require('./src/routes/communities');
+// const membershipsRouter = require('./src/routes/membershipRoute');
+
 const chatbotRoutes = require('./src/routes/chatbot');
 
 app.use('/api/users', userRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/drafts', draftRoutes);
-app.use('/api/communities', communitiesRoutes);
-app.use('/api/memberships', membershipsRouter);
+
+// Temporarily disabled until ES Module compatibility is resolved
+// app.use('/api/communities', communitiesRoutes);
+// app.use('/api/memberships', membershipsRouter);
+
 app.use('/api/chatbot', chatbotRoutes);
 
 // Static uploads
@@ -50,8 +57,15 @@ app.get('/', (req, res) => {
 });
 
 // Error handling
-const { errorHandler } = require('./src/middleware/errorHandler');
-app.use(errorHandler);
+app.use((err, req, res, next) => {
+  console.error(err);
+
+  const statusCode = err.statusCode || err.status || 500;
+
+  res.status(statusCode).json({
+    message: err.message || 'Internal Server Error',
+  });
+});
 
 // HTTP server and Socket.IO
 const server = http.createServer(app);

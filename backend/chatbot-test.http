@@ -1,0 +1,7 @@
+
+POST http://localhost:5001/api/chatbot
+Content-Type: application/json
+
+{
+  "question": "How do I fix my sleep schedule?"
+}

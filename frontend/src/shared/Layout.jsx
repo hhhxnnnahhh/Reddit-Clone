@@ -5,6 +5,7 @@ import LeftSidebar from './LeftSidebar'
 import RightSidebar from './RightSidebar'
 import TrophyToast from '../features/trophies/TrophyToast'
 import { LoginPromptProvider } from '../features/auth/LoginPrompt'
+import ChatbotWidget from '../components/ChatbotWidget'
 
 function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(true)
@@ -23,6 +24,7 @@ function Layout() {
           </div>
         </div>
         <TrophyToast />
+        <ChatbotWidget />
       </div>
     </LoginPromptProvider>
   )
