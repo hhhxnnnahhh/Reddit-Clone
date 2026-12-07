@@ -1,4 +1,3 @@
-
 import { useMemo, useSyncExternalStore } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -11,14 +10,10 @@ import {
 
 function subscribe(onChange) {
   function onStorage(event) {
-    if (event.key === postStorageKey || event.key === null) {
-      onChange()
-    }
+    if (event.key === postStorageKey || event.key === null) onChange()
   }
-
   window.addEventListener(postChangeEvent, onChange)
   window.addEventListener('storage', onStorage)
-
   return () => {
     window.removeEventListener(postChangeEvent, onChange)
     window.removeEventListener('storage', onStorage)

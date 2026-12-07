@@ -1,4 +1,5 @@
-﻿import { mockComments } from './mockComments'
+
+import { mockComments } from './mockComments'
 import { mockUsers } from './mockUsers'
 
 const threadComments = [

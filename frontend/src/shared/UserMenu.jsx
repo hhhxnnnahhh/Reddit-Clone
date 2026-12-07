@@ -1,12 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Shirt, FileText, Moon, LogOut, Settings } from 'lucide-react'
+import { Bookmark, EyeOff, Shirt, FileText, Moon, LogOut, Settings, Orbit, Bell, MessageCircle, Megaphone, Newspaper, Gamepad2, CircleArrowOutUpRight, List } from 'lucide-react'
 import Avatar from './Avatar'
 import { useTheme } from './ThemeContext'
 import { useAuth } from '../features/auth/AuthContext'
+import { useKarma } from './karma'
 
 const itemClass =
   'flex w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-surface-hover'
+
+const smallScreenLinks = [
+  ['/popular', 'Popular', CircleArrowOutUpRight],
+  ['/news', 'News', Newspaper],
+  ['/games', 'Games', Gamepad2],
+]
+
+const accountLinks = [
+  ['/feeds', 'Custom feeds', List],
+  ['/chat', 'Chat', MessageCircle],
+  ['/notifications', 'Notifications', Bell],
+  ['/advertise', 'Advertise', Megaphone],
+]
 
 function AvatarWithDot({ user, size }) {
   return (
@@ -22,6 +36,7 @@ function UserMenu() {
   const menuRef = useRef(null)
   const { user, logout } = useAuth()
   const { theme, toggleTheme } = useTheme()
+  const karma = useKarma()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -69,14 +84,23 @@ function UserMenu() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-72 overflow-hidden rounded-lg border border-border bg-surface py-2 shadow-lg">
+        <div className="absolute right-0 top-full mt-2 max-h-[calc(100dvh-4rem)] w-72 overflow-y-auto rounded-lg border border-border bg-surface py-2 shadow-lg">
+          <Link to="/communities" onClick={closeMenu} className={itemClass}>
+            <Orbit size={20} />
+            Explore Communities
+          </Link>
+          {smallScreenLinks.map(([to, label, Icon]) => (
+            <Link key={to} to={to} className={`${itemClass} lg:hidden`} onClick={closeMenu}><Icon size={20} /> {label}</Link>
+          ))}
           {user ? (
             <>
               <Link to={`/user/${user.username}`} onClick={closeMenu} className={itemClass}>
                 <AvatarWithDot user={user} size={36} />
                 <span>
-                  <span className="block font-medium">View Profile</span>
-                  <span className="block text-xs text-muted">u/{user.username}</span>
+                  <span className="block font-medium">u/{user.username}</span>
+                  <span className="block text-xs text-muted">
+                    {karma.total.toLocaleString()} karma
+                  </span>
                 </span>
               </Link>
               <Link to="/avatar" onClick={closeMenu} className={itemClass}>
@@ -87,6 +111,17 @@ function UserMenu() {
                 <FileText size={20} />
                 Drafts
               </Link>
+              <Link to="/saved" onClick={closeMenu} className={itemClass}>
+                <Bookmark size={20} />
+                Saved
+              </Link>
+              <Link to="/hidden" onClick={closeMenu} className={itemClass}>
+                <EyeOff size={20} />
+                Hidden
+              </Link>
+              {accountLinks.map(([to, label, Icon]) => (
+                <Link key={to} to={to} className={`${itemClass} lg:hidden`} onClick={closeMenu}><Icon size={20} /> {label}</Link>
+              ))}
               {displayModeRow}
               <button onClick={handleLogout} className={itemClass}>
                 <LogOut size={20} />

@@ -1,60 +1,35 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { mockUsers } from '../../data/mockUsers';
-import { mockPosts } from '../../data/mockPosts';
-import { mockComments } from '../../data/mockComments';
-import {
-  mockSavedPosts,
-  mockHiddenPosts,
-  mockUpvotedPosts,
-  mockDownvotedPosts,
-  mockHistory,
-} from '../../data/mockUserActivity';
-import './ProfilePage.css';
+import { Link, useParams } from 'react-router-dom';
+
+import { findProfile } from '../../services/profileDirectory';
+import PostCard from '../../features/posts/PostCard';
 import { usePosts } from '../../features/posts/usePosts';
-import { postAccountId } from '../../services/postStore';
 
-// Find the user from the URL: first in the mock data, then the logged-in user
-function findUser(username) {
-  const mockUser = mockUsers.find(
-    (u) => u.username.toLowerCase() === username.toLowerCase()
-  );
-  if (mockUser) return mockUser;
+import {
+  clearPostHistory,
+  communityPath,
+  postAccountId,
+} from '../../services/postStore';
 
-  try {
-    const savedUser = JSON.parse(localStorage.getItem('user'));
-    if (savedUser && savedUser.username.toLowerCase() === username.toLowerCase()) {
-      return {
-        id: `me-${savedUser.id}`,
-        username: savedUser.username,
-        displayName: savedUser.displayName || savedUser.username,
-        avatar: savedUser.avatarUrl || '',
-        bio: savedUser.bio || 'No bio yet.',
-        karma: 0,
-        cakeDay: 'Just joined',
-      };
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
+import { calculateKarma } from '../../shared/karma';
+import TrophyCase from '../../features/trophies/TrophyCase';
+
+import './ProfilePage.css';
 
 function ProfilePage() {
   const { username } = useParams();
 
+  const user = findProfile(username);
+
   const {
-  user: signedInUser,
-  posts: storedPosts,
-  account,
+    posts,
+    comments,
+    account,
+    user: signedInUser,
   } = usePosts();
 
-  const user = findUser(username);
-
-  const isOwnProfile =
-    signedInUser?.username?.toLowerCase() === username?.toLowerCase();
-
   const [activeTab, setActiveTab] = useState('Overview');
+  const [historyError, setHistoryError] = useState('');
 
   if (!user) {
     return (
@@ -65,67 +40,150 @@ function ProfilePage() {
     );
   }
 
+  // Check whether the profile belongs to the logged-in user
+  const isOwnProfile = user.id === postAccountId(signedInUser);
+
+  // Calculate karma for the logged-in user's profile
+  const karma = isOwnProfile
+    ? calculateKarma(posts, comments, user.id)
+    : {
+        postKarma: 0,
+        commentKarma: 0,
+        total: user.karma,
+      };
+
+  // Private activity tabs are only available on your own profile
   const tabs = [
     'Overview',
     'Posts',
     'Comments',
-    'Saved',
-    'Hidden',
-    'Upvoted',
-    'Downvoted',
-    'History',
+    ...(isOwnProfile
+      ? ['Saved', 'Hidden', 'Upvoted', 'Downvoted', 'History']
+      : []),
   ];
 
-  const userPosts = isOwnProfile
-  ? storedPosts.filter(
-      (post) => post.authorId === postAccountId(signedInUser)
-    )
-  : mockPosts.filter((post) => post.authorId === user.id);
-  const userComments = mockComments.filter(
-    (comment) => comment.authorId === user.id
+  const visibleTab = tabs.includes(activeTab)
+    ? activeTab
+    : 'Overview';
+
+  // Get this user's posts and comments
+  const userPosts = posts.filter(
+    (post) => post.authorId === user.id
   );
 
-  const savedPosts = isOwnProfile
-  ? storedPosts.filter((post) => account.saved.includes(post.id))
-  : mockPosts.filter((post) =>
-      mockSavedPosts.some(
-        (item) => item.userId === user.id && item.postId === post.id
-      )
+  const userComments = comments.filter(
+    (comment) =>
+      !comment.isDeleted &&
+      comment.author?._id === user.id
+  );
+
+  // Get private activity belonging to the signed-in user
+  const savedPosts = posts.filter(
+    ({ id }) => account.saved.includes(id)
+  );
+
+  const hiddenPosts = posts.filter(
+    ({ id }) => account.hidden.includes(id)
+  );
+
+  const upvotedPosts = posts.filter(
+    ({ id }) => account.votes[id] === 1
+  );
+
+  const downvotedPosts = posts.filter(
+    ({ id }) => account.votes[id] === -1
+  );
+
+  const historyPosts = account.history.flatMap(
+    ({ id, viewedAt }) => {
+      const post = posts.find((item) => item.id === id);
+
+      return post ? [{ ...post, viewedAt }] : [];
+    }
+  );
+
+  // Clear the logged-in user's viewing history
+  function handleClearHistory() {
+    setHistoryError('');
+
+    try {
+      clearPostHistory(signedInUser);
+    } catch (error) {
+      setHistoryError(error.message);
+    }
+  }
+
+  // Display a comment together with the post it belongs to
+  function renderProfileComment(comment) {
+    const parentPost = posts.find(
+      (post) => post.id === comment.postId
     );
 
-  const hiddenPosts = isOwnProfile
-  ? storedPosts.filter((post) => account.hidden.includes(post.id))
-  : mockPosts.filter((post) =>
-      mockHiddenPosts.some(
-        (item) => item.userId === user.id && item.postId === post.id
-      )
-    );
+    const postUrl = parentPost
+      ? `/post/${encodeURIComponent(parentPost.id)}`
+      : null;
 
-  const upvotedPosts = isOwnProfile
-  ? storedPosts.filter((post) => account.votes[post.id] === 1)
-  : mockPosts.filter((post) =>
-      mockUpvotedPosts.some(
-        (item) => item.userId === user.id && item.postId === post.id
-      )
-    );
+    return (
+      <article className="profile-post" key={comment._id}>
+        <div className="mb-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+          {parentPost?.community && (
+            <Link
+              to={communityPath(
+                parentPost.community.replace(/^r\//, '')
+              )}
+              className="font-semibold hover:underline"
+            >
+              {parentPost.community}
+            </Link>
+          )}
 
-  const downvotedPosts = isOwnProfile
-  ? storedPosts.filter((post) => account.votes[post.id] === -1)
-  : mockPosts.filter((post) =>
-      mockDownvotedPosts.some(
-        (item) => item.userId === user.id && item.postId === post.id
-      )
+          {comment.createdAt && (
+            <time dateTime={comment.createdAt}>
+              {new Date(comment.createdAt).toLocaleDateString()}
+            </time>
+          )}
+        </div>
+
+        <p className="mb-2 wrap-break-word">
+          <span className="mr-1.5 text-sm text-muted">
+            Commented on
+          </span>
+
+          {postUrl ? (
+            <Link
+              to={postUrl}
+              className="font-semibold text-link underline underline-offset-2"
+            >
+              {parentPost.title}
+            </Link>
+          ) : (
+            <span className="text-sm text-muted">
+              an unavailable post
+            </span>
+          )}
+        </p>
+
+        {postUrl ? (
+          <Link
+            to={postUrl}
+            className="block rounded-md p-1 -m-1 hover:bg-surface-hover transition-colors"
+          >
+            <p className="m-0 whitespace-pre-wrap wrap-break-word">
+              {comment.content}
+            </p>
+          </Link>
+        ) : (
+          <p className="m-0 whitespace-pre-wrap wrap-break-word">
+            {comment.content}
+          </p>
+        )}
+      </article>
     );
-  const historyPosts = mockHistory
-    .filter((item) => item.userId === user.id)
-    .map((item) => ({
-      ...mockPosts.find((post) => post.id === item.postId),
-      viewedAt: item.viewedAt,
-    }))
-    .filter((post) => post.id);
+  }
 
   return (
     <div className="profile-page">
+
       {/* Profile Header */}
       <div className="profile-header">
         <div className="profile-avatar">
@@ -138,24 +196,59 @@ function ProfilePage() {
 
         <div className="profile-info">
           <h1>{user.displayName}</h1>
-          <p className="profile-username">u/{user.username}</p>
-          <p className="profile-bio">{user.bio}</p>
+
+          <p className="profile-username">
+            u/{user.username}
+          </p>
+
+          <p className="profile-bio">
+            {user.bio}
+          </p>
 
           <div className="profile-stats">
             <span>
-              <strong>{user.karma}</strong> Karma
+              <strong>
+                {karma.total.toLocaleString()}
+              </strong>{' '}
+              Karma
             </span>
+
+            {isOwnProfile && (
+              <>
+                <span>
+                  <strong>
+                    {karma.postKarma.toLocaleString()}
+                  </strong>{' '}
+                  Post karma
+                </span>
+
+                <span>
+                  <strong>
+                    {karma.commentKarma.toLocaleString()}
+                  </strong>{' '}
+                  Comment karma
+                </span>
+              </>
+            )}
+
             <span>Cake day: {user.cakeDay}</span>
           </div>
         </div>
       </div>
+
+      {/* Trophy Case */}
+      {isOwnProfile && <TrophyCase />}
 
       {/* Navigation Tabs */}
       <div className="profile-tabs">
         {tabs.map((tab) => (
           <button
             key={tab}
-            className={activeTab === tab ? 'profile-tab active' : 'profile-tab'}
+            className={
+              visibleTab === tab
+                ? 'profile-tab active'
+                : 'profile-tab'
+            }
             onClick={() => setActiveTab(tab)}
           >
             {tab}
@@ -164,88 +257,96 @@ function ProfilePage() {
       </div>
 
       {/* Tab Content */}
-      <div className="profile-content">
-        {activeTab === 'Overview' && (
-          <div>
-            <h2>Overview</h2>
+      <div className="profile-content [&_article]:mb-3">
 
-            <h3>Posts</h3>
+        {/* Overview */}
+        {visibleTab === 'Overview' && (
+          <div>
+            {userPosts.length === 0 &&
+            userComments.length === 0 ? (
+              <div className="profile-empty-state">
+                <div className="empty-state-icon">✦</div>
+
+                <h2>You don't have any posts yet</h2>
+
+                <p>
+                  Once you post to a community, it'll show up here.
+                  If you'd rather hide your posts, update your settings.
+                </p>
+              </div>
+            ) : (
+              <>
+                {userPosts.length > 0 && (
+                  <>
+                    <h3>Posts</h3>
+
+                    {userPosts.map((post) => (
+                      <PostCard
+                        key={post.id}
+                        post={post}
+                        user={signedInUser}
+                        account={account}
+                      />
+                    ))}
+                  </>
+                )}
+
+                {userComments.length > 0 && (
+                  <>
+                    <h3>Comments</h3>
+
+                    {userComments.map((comment) =>
+                      renderProfileComment(comment)
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Posts */}
+        {visibleTab === 'Posts' && (
+          <div>
             {userPosts.length > 0 ? (
               userPosts.map((post) => (
-                <div className="profile-post" key={post.id}>
-                  <p className="post-community">{post.community}</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.content}</p>
-                  <div className="post-stats">
-                    <span>⬆ {post.upvotes} Upvotes</span>
-                    <span>💬 {post.commentsCount} Comments</span>
-                  </div>
-                </div>
+                <PostCard
+                  key={post.id}
+                  post={post}
+                  user={signedInUser}
+                  account={account}
+                />
               ))
             ) : (
               <p>No posts yet.</p>
             )}
+          </div>
+        )}
 
-            <h3>Comments</h3>
+        {/* Comments */}
+        {visibleTab === 'Comments' && (
+          <div>
             {userComments.length > 0 ? (
-              userComments.map((comment) => (
-                <div className="profile-post" key={comment.id}>
-                  <p>{comment.content}</p>
-                </div>
-              ))
+              userComments.map((comment) =>
+                renderProfileComment(comment)
+              )
             ) : (
               <p>No comments yet.</p>
             )}
           </div>
         )}
 
-        {activeTab === 'Posts' && (
+        {/* Saved */}
+        {visibleTab === 'Saved' && (
           <div>
-            <h2>Posts</h2>
-            {userPosts.length > 0 ? (
-              userPosts.map((post) => (
-                <div className="profile-post" key={post.id}>
-                  <p className="post-community">{post.community}</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.content}</p>
-                  <div className="post-stats">
-                    <span>⬆ {post.upvotes} Upvotes</span>
-                    <span>💬 {post.commentsCount} Comments</span>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <p>No posts yet.</p>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'Comments' && (
-          <div>
-            <h2>Comments</h2>
-            {userComments.length > 0 ? (
-              userComments.map((comment) => (
-                <div className="profile-post" key={comment.id}>
-                  <p>{comment.content}</p>
-                </div>
-              ))
-            ) : (
-              <p>No comments yet.</p>
-            )}
-          </div>
-        )}
-
-        {/* Saved Tab */}
-        {activeTab === 'Saved' && (
-          <div>
-            <h2>Saved</h2>
             {savedPosts.length > 0 ? (
               savedPosts.map((post) => (
-                <div className="profile-post" key={post.id}>
-                  <p className="post-community">{post.community}</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.content}</p>
-                </div>
+                <PostCard
+                  key={post.id}
+                  post={post}
+                  user={signedInUser}
+                  account={account}
+                />
               ))
             ) : (
               <p>No saved posts yet.</p>
@@ -253,17 +354,17 @@ function ProfilePage() {
           </div>
         )}
 
-        {/* Hidden Tab */}
-        {activeTab === 'Hidden' && (
+        {/* Hidden */}
+        {visibleTab === 'Hidden' && (
           <div>
-            <h2>Hidden</h2>
             {hiddenPosts.length > 0 ? (
               hiddenPosts.map((post) => (
-                <div className="profile-post" key={post.id}>
-                  <p className="post-community">{post.community}</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.content}</p>
-                </div>
+                <PostCard
+                  key={post.id}
+                  post={post}
+                  user={signedInUser}
+                  account={account}
+                />
               ))
             ) : (
               <p>No hidden posts.</p>
@@ -271,17 +372,17 @@ function ProfilePage() {
           </div>
         )}
 
-        {/* Upvoted Tab */}
-        {activeTab === 'Upvoted' && (
+        {/* Upvoted */}
+        {visibleTab === 'Upvoted' && (
           <div>
-            <h2>Upvoted</h2>
             {upvotedPosts.length > 0 ? (
               upvotedPosts.map((post) => (
-                <div className="profile-post" key={post.id}>
-                  <p className="post-community">{post.community}</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.content}</p>
-                </div>
+                <PostCard
+                  key={post.id}
+                  post={post}
+                  user={signedInUser}
+                  account={account}
+                />
               ))
             ) : (
               <p>No upvoted posts yet.</p>
@@ -289,17 +390,17 @@ function ProfilePage() {
           </div>
         )}
 
-        {/* Downvoted Tab */}
-        {activeTab === 'Downvoted' && (
+        {/* Downvoted */}
+        {visibleTab === 'Downvoted' && (
           <div>
-            <h2>Downvoted</h2>
             {downvotedPosts.length > 0 ? (
               downvotedPosts.map((post) => (
-                <div className="profile-post" key={post.id}>
-                  <p className="post-community">{post.community}</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.content}</p>
-                </div>
+                <PostCard
+                  key={post.id}
+                  post={post}
+                  user={signedInUser}
+                  account={account}
+                />
               ))
             ) : (
               <p>No downvoted posts yet.</p>
@@ -307,17 +408,36 @@ function ProfilePage() {
           </div>
         )}
 
-        {/* History Tab */}
-        {activeTab === 'History' && (
+        {/* History */}
+        {visibleTab === 'History' && (
           <div>
-            <h2>History</h2>
+            {historyPosts.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearHistory}
+                className="mb-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-hover"
+              >
+                Clear History
+              </button>
+            )}
+
+            {historyError && (
+              <p role="alert">{historyError}</p>
+            )}
+
             {historyPosts.length > 0 ? (
               historyPosts.map((post) => (
-                <div className="profile-post" key={post.id}>
-                  <p className="post-community">{post.community}</p>
-                  <h3>{post.title}</h3>
-                  <p>{post.content}</p>
-                  <p className="post-community">Viewed on: {post.viewedAt}</p>
+                <div key={post.id}>
+                  <PostCard
+                    post={post}
+                    user={signedInUser}
+                    account={account}
+                  />
+
+                  <p className="post-community">
+                    Viewed on:{' '}
+                    {new Date(post.viewedAt).toLocaleString()}
+                  </p>
                 </div>
               ))
             ) : (
@@ -325,6 +445,7 @@ function ProfilePage() {
             )}
           </div>
         )}
+
       </div>
     </div>
   );

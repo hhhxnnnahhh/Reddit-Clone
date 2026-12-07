@@ -1,4 +1,4 @@
-﻿import { mockPosts } from '../data/mockPosts'
+import { mockPosts } from '../data/mockPosts'
 import { mockUsers } from '../data/mockUsers'
 import { mockCommunities } from '../data/mockCommunities'
 import { mockHiddenPosts, mockSavedPosts } from '../data/mockUserActivity'
@@ -268,7 +268,7 @@ export function setCommentVote(user, postId, commentId, value) {
 export function createCommunity(user, fields) {
   const name = fields.name.trim()
   if (!/^[a-zA-Z0-9_]{3,21}$/.test(name)) {
-    throw new Error('Use 3ΓÇô21 letters, numbers, or underscores for the community name.')
+    throw new Error('Use 3 to 21 letters, numbers, or underscores for the community name.')
   }
   if (!fields.description.trim()) throw new Error('Enter a community description.')
 

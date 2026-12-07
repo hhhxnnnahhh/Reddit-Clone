@@ -1,5 +1,6 @@
-
 import { useEffect, useState } from 'react';
+import CommunityCard from '../../features/communities/CommunityCard';
+import { usePosts } from '../../features/posts/usePosts';
 import './SearchCommunitiesPage.css';
 
 const API_URL =
@@ -11,8 +12,10 @@ function SearchCommunitiesPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const { communities: localCommunities, account, user } = usePosts();
+
   useEffect(() => {
-    const query = searchTerm.trim();
+    const query = searchTerm.trim().replace(/^r\//i, '');
 
     if (!query) {
       setCommunities([]);
@@ -38,10 +41,19 @@ function SearchCommunitiesPage() {
         }
 
         const data = await response.json();
-        setCommunities(data);
+        setCommunities(Array.isArray(data) ? data : []);
       } catch (err) {
         if (err.name !== 'AbortError') {
-          setError('Could not load communities. Please try again.');
+          const normalizedQuery = query.toLowerCase();
+
+          const localResults = localCommunities.filter((community) =>
+            community.name.toLowerCase().includes(normalizedQuery) ||
+            community.title.toLowerCase().includes(normalizedQuery) ||
+            community.description.toLowerCase().includes(normalizedQuery)
+          );
+
+          setCommunities(localResults);
+          setError('');
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -53,7 +65,7 @@ function SearchCommunitiesPage() {
     searchCommunities();
 
     return () => controller.abort();
-  }, [searchTerm]);
+  }, [searchTerm, localCommunities]);
 
   return (
     <div className="search-communities-page">
@@ -81,16 +93,12 @@ function SearchCommunitiesPage() {
           <p className="no-results">{error}</p>
         ) : communities.length > 0 ? (
           communities.map((community) => (
-            <div className="community-card" key={community.id}>
-              <div className="community-avatar">r/</div>
-
-              <div className="community-info">
-                <h3>r/{community.name}</h3>
-                <h4>{community.title}</h4>
-                <p>{community.description}</p>
-                <p>{community.members.toLocaleString()} members</p>
-              </div>
-            </div>
+            <CommunityCard
+              key={community.id}
+              community={community}
+              account={account}
+              user={user}
+            />
           ))
         ) : (
           <p className="no-results">No communities found.</p>

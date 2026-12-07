@@ -31,6 +31,7 @@
     border-radius: 8px;
     padding: 20px;
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 20px;
@@ -38,6 +39,8 @@
 
 .draft-info {
     flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .draft-info h2 {
@@ -61,7 +64,8 @@
     gap: 10px;
 }
 
-.draft-actions button {
+.draft-actions button,
+.draft-actions a {
     padding: 9px 16px;
     border-radius: 20px;
     cursor: pointer;
@@ -92,31 +96,6 @@
     color: var(--muted, #777);
     text-align: center;
     padding: 40px;
-}
-
-.draft-editor {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    max-width: 700px;
-    margin-top: 25px;
-}
-
-.draft-editor label {
-    font-weight: 600;
-}
-
-.draft-editor input,
-.draft-editor textarea {
-    padding: 12px;
-    border: 1px solid var(--border-color, #ddd);
-    border-radius: 6px;
-    font-size: 15px;
-    font-family: inherit;
-}
-
-.draft-editor textarea {
-    resize: vertical;
 }
 
 /* page text color */

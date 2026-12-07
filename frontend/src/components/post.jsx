@@ -1,0 +1,478 @@
+import React, { useState, useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
+import { formatDistanceToNow } from 'date-fns';
+
+function Post({
+  postId,
+  username,
+  authorId,
+  currentUser,
+  time,
+  title,
+  preview,
+  textPreview,
+  avatar,
+  initialVotes,
+  initialVote,
+  initialComments,
+  community,
+  isAllFeed,
+  communityAvatarUrl,
+  isJoined,
+  onToggleJoin,
+  viewType,
+  isCommunityPage,
+  isSaved = false, // NEW: Add isSaved prop
+  onUnsave,        // NEW: Add onUnsave callback
+  onSave,          // NEW: Add onSave callback (optional)
+  isModerator = false,
+  modMode = false,
+  onRemovePost,
+  onVoteChange
+}) {
+  const [voteCount, setVoteCount] = useState(initialVotes || 0);
+  const [vote, setVote] = useState(initialVote || 0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [saved, setSaved] = useState(isSaved); // NEW: Local saved state
+  const [isSaving, setIsSaving] = useState(false); // NEW: Saving state
+  const menuRef = useRef(null);
+  const [isHidden, setIsHidden] = useState(false);
+  const [showUndo, setShowUndo] = useState(false);
+
+
+  // Update saved state when prop changes
+  useEffect(() => {
+    setSaved(isSaved);
+  }, [isSaved]);
+
+  useEffect(() => {
+  const fetchSavedStatus = async () => {
+    try {
+      const res = await fetch(`/api/posts/${postId}/saved`, {
+        method: "GET",
+        credentials: "include",
+      });
+
+      if (!res.ok) throw new Error("Failed to fetch saved status");
+
+      const data = await res.json();
+      setSaved(data.isSaved); // assuming backend returns { isSaved: true/false }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  fetchSavedStatus();
+}, [postId]);
+
+
+  // Close menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    };
+
+    if (menuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [menuOpen]);
+
+  const handleUpvote = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const newVoteValue = vote === 1 ? 0 : 1;
+    setVote(newVoteValue);
+    await updateVote(newVoteValue);
+  };
+
+  const handleDownvote = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const newVoteValue = vote === -1 ? 0 : -1;
+    setVote(newVoteValue);
+    await updateVote(newVoteValue);
+  };
+
+  const updateVote = async (newVoteValue) => {
+    try {
+      const res = await fetch(`/api/posts/${postId}/vote`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        credentials: "include",
+        body: JSON.stringify({ value: newVoteValue }),
+      });
+
+      if (!res.ok) throw new Error("Vote failed");
+
+      const data = await res.json();
+      const resolvedVote = data.userVote ?? newVoteValue;
+      setVote(resolvedVote);
+      setVoteCount(data.score);
+      if (onVoteChange) {
+        onVoteChange(postId, resolvedVote, data.score);
+      }
+    } catch (err) {
+      console.error(err);
+      if (onVoteChange) {
+        onVoteChange(postId, newVoteValue, voteCount);
+      }
+    }
+  };
+
+  // NEW: Handle save/unsave
+  const handleSave = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (isSaving) return;
+
+    setIsSaving(true);
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        alert("You need to be logged in to save posts!");
+        setIsSaving(false);
+        return;
+      }
+
+      const endpoint = saved ? `/api/posts/${postId}/unsave` : `/api/posts/${postId}/save`;
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        credentials: "include"
+      });
+
+
+      if (res.ok) {
+        const newSavedState = !saved;
+        setSaved(newSavedState);
+
+        // Call the appropriate callback
+        if (newSavedState === false && onUnsave) {
+          onUnsave(postId);
+        }
+
+        if (newSavedState === true && onSave) {
+          onSave(postId);
+        }
+      } else {
+        const errorText = await res.text();
+        console.error("Save/unsave failed:", errorText);
+        alert("Failed to save post. Please try again.");
+      }
+    } catch (error) {
+      console.error("Save/unsave error:", error);
+      alert("An error occurred. Please try again.");
+    } finally {
+      setIsSaving(false);
+      setMenuOpen(false);
+    }
+  };
+
+  const toggleMenu = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMenuOpen(prev => !prev);
+  };
+
+  const closeMenu = () => {
+    setMenuOpen(false);
+  };
+
+  const handleMenuAction = (action, e) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (action === 'save') {
+      handleSave(e);
+    } else if (action === 'remove') {
+      if (onRemovePost) {
+        onRemovePost(postId);
+      }
+    } else {
+      console.log(`${action} clicked for post ${postId}`);
+    }
+    closeMenu();
+  };
+
+const handleHide = async (postId) => {
+  setIsHidden(true);
+  setShowUndo(true);
+  setMenuOpen(false);
+
+  try {
+    const res = await fetch(`/api/posts/${postId}/hide`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      console.error("Error hiding post:", errorText);
+      setIsHidden(false);
+      setShowUndo(false);
+    }
+  } catch (error) {
+    console.error("Error hiding post:", error);
+    setIsHidden(false);
+    setShowUndo(false);
+  }
+
+  setTimeout(() => setShowUndo(false), 5000);
+};
+
+  const handleUndoHide = async (postId) => {
+    try {
+      const res = await fetch(`/api/posts/${postId}/unhide`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      if (!res.ok) {
+        const text = await res.text();
+        console.error("Error unhiding post:", text);
+        return;
+      }
+
+      setIsHidden(false);
+      setShowUndo(false);
+    } catch (err) {
+      console.error("Error unhiding post:", err);
+    }
+  };
+
+
+
+
+
+
+  const handleJoinClick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (onToggleJoin) onToggleJoin(community);
+  };
+
+  const imageStyle = {
+    borderRadius: '50%',
+    width: '20px',
+    height: '20px',
+    marginRight: '8px'
+  };
+
+  const showCommunityMeta = isAllFeed || (!isCommunityPage && community);
+
+  // Format time display
+  const formattedTime = !time || isNaN(new Date(time))
+    ? 'Unknown time'
+    : formatDistanceToNow(new Date(time), { addSuffix: true }).replace(/^about /, '');
+
+  if (isHidden) {
+    return (
+      showUndo && (
+        <div className="post-undo-banner">
+          <span>Post hidden</span>
+          <button onClick={() => handleUndoHide(postId)}>Undo</button>
+        </div>
+      )
+    );
+  }
+
+  return (
+    <div className={`post-fullwidth ${viewType === 'compact' ? 'compact-view' : ''}`}>
+      <div className="post">
+        {/* POST HEADER/META SECTION */}
+        <div className="post-meta">
+          <div className="post-user-info-container">
+            <Link
+              to={isCommunityPage ? (username ? `/profile/${username}` : "#") : `/community/${community}`}
+              style={{ textDecoration: 'none', color: 'inherit', display: 'flex', alignItems: 'center' }}
+            >
+              <div className="post-user-info">
+                {showCommunityMeta ? (
+                  <>
+                    <img
+                      src={communityAvatarUrl || "../images/default-community.svg"}
+                      alt="Community Avatar"
+                      style={imageStyle}
+                    />
+                    <span className="post-community-name">r/{community}</span>
+                    <span className="post-separator-meta post-separator">
+                      • Posted by u/{username}
+                    </span>
+                    <div className="post-created-at post-separator-meta">
+                      • {formattedTime}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <img src={avatar} alt="User Avatar" style={imageStyle} />
+                    <span className="post-user-name">u/{username}</span>
+                    <div className="post-created-at post-separator-meta">
+                      • {formattedTime}
+                    </div>
+                  </>
+                )}
+              </div>
+            </Link>
+          </div>
+
+          {/* ACTIONS SECTION */}
+          <div className="post-meta-actions">
+            {isModerator && modMode && onRemovePost && (
+              <button
+                type="button"
+                className="post-mod-remove-btn"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onRemovePost(postId);
+                }}
+                title="Remove post from community"
+              >
+                <img src="../images/delete.svg" alt="Remove" />
+                <span>Remove</span>
+              </button>
+            )}
+
+            {isAllFeed && (
+              <button
+                className={`post-join-button ${isJoined ? 'joined' : 'not-joined'}`}
+                onClick={handleJoinClick}
+              >
+                {isJoined ? 'Joined' : 'Join'}
+              </button>
+            )}
+
+            {/* THREE DOTS MENU */}
+            <div className="post-dots-wrapper" ref={menuRef}>
+              <button
+                className="post-meta-dots-button"
+                onClick={toggleMenu}
+                aria-label="More options"
+              >
+                <img
+                  src="../images/three-dots.svg"
+                  alt="More options"
+                  className="post-meta-dots"
+                />
+              </button>
+
+              {menuOpen && (
+                <div className="post-dots-menu" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    className="post-dots-item"
+                    onClick={(e) => handleMenuAction('save', e)}
+                    disabled={isSaving}
+                  >
+                    <img src={saved ? "../images/save-active.svg" : "../images/save.svg"} alt="Save" />
+                    <span>{isSaving ? "..." : (saved ? "Unsave" : "Save")}</span>
+                  </button>
+                  <button
+                    className="post-dots-item"
+                    onClick={() => handleHide(postId)}
+                  >
+                    <img src="../images/hide.svg" alt="Hide" />
+                    <span>Hide</span>
+                  </button>
+                  {isModerator && onRemovePost && (
+                    <button
+                      className="post-dots-item post-dots-item-danger"
+                      onClick={(e) => handleMenuAction('remove', e)}
+                    >
+                      <img src="../images/delete.svg" alt="Remove" />
+                      <span>Remove Post</span>
+                    </button>
+                  )}
+
+
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* POST CONTENT */}
+        <Link
+          to={postId ? `/post/${postId}` : "#"}
+          className="post-link"
+          style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
+        >
+          <h2 className="post-header">{title}</h2>
+
+          {viewType !== 'compact' && (
+            preview ? (
+              <div className="post-preview">
+                {preview.endsWith(".mp4") || preview.endsWith(".webm") ? (
+                  <video src={preview} controls className="post-media" />
+                ) : (
+                  <img src={preview} alt="preview" className="post-media" />
+                )}
+              </div>
+            ) : (
+              <div className="post-preview">
+                <p>{textPreview}</p>
+              </div>
+            )
+          )}
+        </Link>
+
+        {/* POST ACTIVITIES (VOTES, COMMENTS, SAVE) */}
+        <div className="post-activity-wrapper">
+          <div className="post-activity">
+            {/* VOTING */}
+            <div className="post-vote post-activity-container">
+              <button
+                className="post-activity-button"
+                onClick={handleUpvote}
+                aria-label="Upvote"
+              >
+                <img
+                  src={vote === 1 ? "../images/upvote-active.svg" : "../images/upvote.svg"}
+                  alt="upvote"
+                />
+              </button>
+              <span className="post-vote-score">{voteCount}</span>
+              <button
+                className="post-activity-button"
+                onClick={handleDownvote}
+                aria-label="Downvote"
+              >
+                <img
+                  src={vote === -1 ? "../images/downvote-active.svg" : "../images/downvote.svg"}
+                  alt="downvote"
+                />
+              </button>
+            </div>
+
+            {/* COMMENTS */}
+            <Link
+              to={postId ? `/post/${postId}` : "#"}
+              className="post-comment post-activity-button post-activity-container"
+              style={{ textDecoration: "none", color: "inherit" }}
+            >
+              <img src="../images/comment.svg" alt="comment" />
+              <span className="post-comment-amount">{initialComments}</span>
+            </Link>
+
+
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default Post;

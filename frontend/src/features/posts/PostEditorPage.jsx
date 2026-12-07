@@ -16,11 +16,17 @@ import { usePosts } from './usePosts'
 const inputClass = 'w-full rounded-lg border border-border bg-page px-3 py-2 text-text focus:outline-2 focus:outline-link'
 const secondaryClass = 'inline-flex min-h-10 items-center rounded-lg border border-border px-4 text-sm font-semibold hover:bg-surface-hover'
 
-function PostEditor({ post, draft, user, communities }) {
+function PostEditor({ post, draft, user, communities, selectedCommunity }) {
+  const initialFields = post || draft
+
   const [fields, setFields] = useState({
-    community: post?.community || (draft?.community ? `r/${draft.community.replace(/^r\//, '')}` : ''),
-    title: post?.title || draft?.title || '',
-    content: post?.content || draft?.content || '',
+    community: initialFields?.community
+      ? (initialFields.community.startsWith('r/')
+          ? initialFields.community
+          : `r/${initialFields.community}`)
+      : selectedCommunity || '',
+    title: initialFields?.title || '',
+    content: initialFields?.content || '',
   })
 
   const [error, setError] = useState('')
@@ -67,6 +73,7 @@ function PostEditor({ post, draft, user, communities }) {
     try {
       if (post) {
         editPost(user, post.id, fields)
+        navigate(cancelUrl)
       } else {
         const published = publishPost(user, fields)
 
@@ -74,7 +81,9 @@ function PostEditor({ post, draft, user, communities }) {
           try {
             await deleteDraft(draft.id)
           } catch {
-            setError('Your post was published, but the saved draft could not be deleted. Please remove it from My Drafts.')
+            setError(
+              'Your post was published, but the saved draft could not be deleted. Please remove it from My Drafts.'
+            )
             navigate(`/post/${published.id}`)
             return
           }
@@ -189,7 +198,7 @@ function PostEditor({ post, draft, user, communities }) {
               disabled={saving}
               className={secondaryClass}
             >
-              Save draft
+              {saving ? 'Saving...' : 'Save draft'}
             </button>
           )}
 
@@ -238,11 +247,17 @@ export default function PostEditorPage() {
           throw new Error('Draft not found.')
         }
 
-        if (active) setDraft(selectedDraft)
+        if (active) {
+          setDraft(selectedDraft)
+        }
       } catch (err) {
-        if (active) setDraftError(err.message || 'Could not load the draft.')
+        if (active) {
+          setDraftError(err.message || 'Could not load the draft.')
+        }
       } finally {
-        if (active) setDraftLoading(false)
+        if (active) {
+          setDraftLoading(false)
+        }
       }
     }
 
@@ -256,7 +271,11 @@ export default function PostEditorPage() {
   const post = posts.find(({ id }) => id === postId)
 
   if (!user) {
-    return <Link to="/login" className={secondaryClass}>Log in to manage posts</Link>
+    return (
+      <Link to="/login" className={secondaryClass}>
+        Log in to manage posts
+      </Link>
+    )
   }
 
   if (draftLoading) return <p>Loading draft...</p>
@@ -270,13 +289,19 @@ export default function PostEditorPage() {
     return <p role="alert">Draft not found.</p>
   }
 
+  const community = communities.find(
+    ({ name }) => name === params.get('community')
+  )
+  const selectedCommunity = community ? `r/${community.name}` : ''
+
   return (
     <PostEditor
-      key={postId || draftId || 'new'}
+      key={postId || draftId || selectedCommunity || 'new'}
       post={post}
       draft={draft}
       user={user}
       communities={communities}
+      selectedCommunity={selectedCommunity}
     />
   )
 }

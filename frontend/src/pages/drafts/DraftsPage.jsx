@@ -1,58 +1,56 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import {
-  getDrafts,
-  deleteDraft,
-} from '../../services/draftsApi';
-import './DraftsPage.css';
 
-function DraftsPage() {
-  const [drafts, setDrafts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [deleteError, setDeleteError] = useState('');
-  const navigate = useNavigate();
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { getDrafts, deleteDraft } from '../../services/draftsApi'
+import './DraftsPage.css'
+
+export default function DraftsPage() {
+  const [drafts, setDrafts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [deleteError, setDeleteError] = useState('')
 
   useEffect(() => {
+    let active = true
+
     async function loadDrafts() {
+      try {
+        const data = await getDrafts()
+        if (active) setDrafts(data)
+      } catch (err) {
+        if (active) setError(err.message || 'Could not load drafts.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    loadDrafts()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  async function handleDelete(draftId) {
     try {
-      const data = await getDrafts();
-      setDrafts(data);
+      setDeleteError('')
+      await deleteDraft(draftId)
+
+      setDrafts((previousDrafts) =>
+        previousDrafts.filter((draft) => draft.id !== draftId)
+      )
     } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
+      setDeleteError(err.message || 'Could not delete draft.')
     }
   }
 
-  loadDrafts();
-}, []);
-
-  const handleResume = (draft) => {
-    navigate(`/submit?draft=${encodeURIComponent(draft.id)}`);
-  };
-
-  // Delete a draft from the backend
-  const handleDelete = async (draftId) => {
-    try {
-      setDeleteError('');
-
-      await deleteDraft(draftId);
-      setDrafts((previousDrafts) =>
-        previousDrafts.filter((draft) => draft.id !== draftId)
-    );
-    } catch (err) {
-      setDeleteError(err.message);
-    }
-  };
   if (loading) {
-  return <div className="drafts-page">Loading drafts...</div>;
+    return <div className="drafts-page">Loading drafts...</div>
   }
 
   if (error) {
-  return <div className="drafts-page">Error: {error}</div>;
+    return <div className="drafts-page">Error: {error}</div>
   }
-  
 
   return (
     <div className="drafts-page">
@@ -63,8 +61,11 @@ function DraftsPage() {
 
       <div className="drafts-list">
         {deleteError && (
-          <p className="error-message">{deleteError}</p>
-            )}
+          <p className="error-message" role="alert">
+            {deleteError}
+          </p>
+        )}
+
         {drafts.length > 0 ? (
           drafts.map((draft) => (
             <div className="draft-card" key={draft.id}>
@@ -74,18 +75,21 @@ function DraftsPage() {
                   {draft.community || 'No community selected'}
                 </p>
                 <p className="draft-content">{draft.content}</p>
-                <p className="draft-date">Last edited: {draft.updatedAt}</p>
+                <p className="draft-date">
+                  Last edited: {draft.updatedAt}
+                </p>
               </div>
 
               <div className="draft-actions">
-                <button
+                <Link
                   className="resume-button"
-                  onClick={() => handleResume(draft)}
+                  to={`/submit?draft=${encodeURIComponent(draft.id)}`}
                 >
                   Resume
-                </button>
+                </Link>
 
                 <button
+                  type="button"
                   className="delete-button"
                   onClick={() => handleDelete(draft.id)}
                 >
@@ -95,11 +99,11 @@ function DraftsPage() {
             </div>
           ))
         ) : (
-          <p className="empty-drafts">You don't have any saved drafts.</p>
+          <p className="empty-drafts">
+            You don't have any saved drafts.
+          </p>
         )}
       </div>
     </div>
-  );
+  )
 }
-
-export default DraftsPage;

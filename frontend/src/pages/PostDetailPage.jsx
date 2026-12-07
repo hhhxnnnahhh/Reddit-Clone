@@ -1,12 +1,18 @@
 
-import { useState } from "react";
-import { usePosts } from "../features/posts/usePosts";
+import { useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
+import { usePosts } from "../features/posts/usePosts";
 import VoteButton from "../features/posts/VoteButton";
 import CommentSection from "../features/posts/CommentSection";
 import AISummary from "../features/posts/AISummary";
+import PostActions from "../features/posts/PostActions";
 
-import styles from "./PostDetailsPage.module.css";
+import {
+  communityPath,
+  postAccountId,
+  recordPostView,
+} from "../services/postStore";
 
 // Converts a timestamp into a readable relative time
 function timeAgo(dateString) {
@@ -34,12 +40,21 @@ export default function PostDetailPage({
   currentUser = null,
   onBack,
 }) {
-  // Get posts from the same store used by the post editor
-  const { posts } = usePosts();
+  const navigate = useNavigate();
 
+  // Get posts and account information from the shared store
+  const {
+    user,
+    account,
+    posts,
+    communities,
+    comments,
+  } = usePosts();
+
+  // Find the selected post
   const storedPost = posts.find((item) => item.id === postId);
 
-  // Adapt the stored post to the format used by this page
+  // Adapt the stored post to the format used by the detail page
   const post = storedPost
     ? {
         ...storedPost,
@@ -52,26 +67,37 @@ export default function PostDetailPage({
           name: storedPost.community?.replace(/^r\//, ""),
         },
         score: storedPost.upvotes ?? 0,
-        commentCount: storedPost.commentsCount ?? 0,
         userVote: storedPost.userVote ?? 0,
       }
     : null;
 
-  const [updatedCommentCount, setUpdatedCommentCount] = useState(null);
+  // Find the community associated with this post
+  const community = storedPost
+    ? communities.find(
+        (item) =>
+          item.name === storedPost.community?.replace(/^r\//, "")
+      )
+    : null;
 
-  // Determine whether the current user is a community moderator
-  const moderatorId =
-    typeof post?.community?.moderator === "object"
-      ? post.community.moderator?._id
-      : post?.community?.moderator;
+  // Check whether the current user is a moderator
+  const viewerId = user
+    ? postAccountId(user)
+    : currentUser?._id;
 
   const isModerator =
-    Boolean(currentUser) &&
-    moderatorId === currentUser._id;
+    Boolean(viewerId) &&
+    community?.moderatorId === viewerId;
 
-  function handleCommentCountChange(count) {
-    setUpdatedCommentCount(count);
-  }
+  // Record the post in the user's viewing history
+  useEffect(() => {
+    if (!user || !storedPost?.id) return;
+
+    try {
+      recordPostView(user, storedPost.id);
+    } catch (error) {
+      console.error("Could not record the post view:", error);
+    }
+  }, [user, storedPost?.id]);
 
   // Handle navigation back
   function handleBack() {
@@ -85,97 +111,128 @@ export default function PostDetailPage({
   // Show an error if the post does not exist
   if (!post) {
     return (
-      <div className={styles.errorBox}>
-        <p>⚠️ Post not found.</p>
+      <div className="mt-20 flex flex-col items-center gap-4 text-center">
+        <p className="text-base text-red-500">
+          Post not found.
+        </p>
 
         <button
-          className={styles.backBtn}
+          type="button"
+          className="text-sm text-muted hover:text-primary"
           onClick={handleBack}
         >
-          ← Go back
+          Back
         </button>
       </div>
     );
   }
 
+  // Calculate the current comment count, including replies
+  const commentCount = comments.filter(
+    (comment) =>
+      comment.postId === post.id && !comment.isDeleted
+  ).length;
+
   return (
-    <main className={styles.page}>
+    <main className="mx-auto max-w-[740px] px-4 py-5 text-text">
+
+      {/* Back button */}
       <button
-        className={styles.backBtn}
+        type="button"
+        className="mb-3 text-[13px] text-muted hover:text-primary"
         onClick={handleBack}
       >
-        ← Back
+        Back
       </button>
 
       {/* Post details */}
-      <article className={styles.card}>
-        <div className={styles.postMeta}>
-          <span className={styles.communityLink}>
-            r/{post.community?.name}
-          </span>
+      <article className="mb-4 rounded-lg border border-border bg-surface p-4 shadow-sm">
 
-          <span>•</span>
+        {/* Post metadata */}
+        <div className="mb-2.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+
+          {post.community?.name && (
+            <Link
+              className="font-bold text-text hover:text-primary hover:underline"
+              to={communityPath(post.community.name)}
+            >
+              r/{post.community.name}
+            </Link>
+          )}
+
+          <span>·</span>
 
           <span>
             Posted by u/{post.author?.username}
           </span>
 
-          <span>•</span>
+          <span>·</span>
+
           <span>{timeAgo(post.createdAt)}</span>
 
           {post.edited && (
             <>
-              <span>•</span>
-              <span style={{ fontStyle: "italic" }}>
-                edited
-              </span>
+              <span>·</span>
+              <span className="italic">edited</span>
             </>
           )}
         </div>
 
-        <h1 className={styles.postTitle}>
+        {/* Post title */}
+        <h1 className="mb-3 text-xl font-bold leading-relaxed">
           {post.title}
         </h1>
 
+        {/* Post content */}
         {post.content && (
-          <p className={styles.postBody}>
+          <p className="mb-4 whitespace-pre-wrap break-words text-sm leading-relaxed">
             {post.content}
           </p>
         )}
 
-        {/* Voting and comment count */}
-        <div className={styles.actionBar}>
+        {/* Voting, comments and post actions */}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+
           <VoteButton
-            key={post._id}
-            postId={post._id}
-            initialScore={post.score ?? 0}
-            initialVote={post.userVote ?? 0}
-            disabled={!currentUser}
+            key={post.id}
+            postId={post.id}
+            initialScore={post.score}
+            initialVote={post.userVote}
+            disabled={!user}
           />
 
           <button
-            className={styles.actionBtn}
+            type="button"
+            className="flex items-center gap-2 rounded-full bg-surface-hover px-3 py-1.5 text-xs font-bold text-muted hover:bg-border hover:text-text"
             onClick={() =>
               document
                 .querySelector('[aria-label="Comments"]')
                 ?.scrollIntoView({ behavior: "smooth" })
             }
           >
-            💬 {updatedCommentCount ?? post.commentCount ?? 0} Comments
+            <span>{commentCount} Comments</span>
           </button>
+
+          <PostActions
+            post={storedPost}
+            user={user}
+            account={account}
+            onDelete={() => navigate("/", { replace: true })}
+            allowModeration={isModerator}
+          />
+
         </div>
       </article>
 
       {/* AI-generated post summary */}
-      <AISummary postId={post._id} />
+      <AISummary postId={post.id} />
 
       {/* Comments and nested replies */}
       <CommentSection
-        postId={post._id}
-        currentUser={currentUser}
+        postId={post.id}
         isModerator={isModerator}
-        onCommentCountChange={handleCommentCountChange}
       />
+
     </main>
   );
 }

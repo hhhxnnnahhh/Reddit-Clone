@@ -1,0 +1,660 @@
+/* Light theme variables for profile */
+:root {
+  --profile-header-bg: transparent;
+  --profile-avatar-bg: #f0f0f0;
+  --profile-title: #1a1a1a;
+  --profile-username: gray;
+  --profile-tabs-border: #e6e6e6;
+  --profile-tab-text: #555;
+  --profile-tab-bg: transparent;
+  --profile-tab-active-bg: #e6ebf1;
+  --profile-tab-active-text: #1a1a1a;
+  --profile-content-bg: transparent;
+  --profile-showing-bg: #f8f9fa;
+  --profile-showing-text: #333;
+  --profile-create-post-bg: white;
+  --profile-create-post-border: #ccc;
+  --profile-create-post-text: #1a1a1b;
+  --profile-sort-select-text: #555;
+  --profile-empty-text: #1a1a1b;
+  --empty-img-brightness: 1;
+}
+
+[data-theme="dark"] {
+  /* Dark theme variables for profile */
+  --profile-header-bg: transparent;
+  --profile-avatar-bg: #3a3a3a;
+  --profile-title: #f5f5f5;
+  --profile-username: #aaa;
+  --profile-tabs-border: #444;
+  --profile-tab-text: #bbb;
+  --profile-tab-bg: transparent;
+  --profile-tab-active-bg: #2a3a4a;
+  --profile-tab-active-text: #f5f5f5;
+  --profile-content-bg: transparent;
+  --profile-showing-bg: #2a2a2a;
+  --profile-showing-text: #ddd;
+  --profile-create-post-bg: #333;
+  --profile-create-post-border: #555;
+  --profile-create-post-text: #f5f5f5;
+  --profile-sort-select-text: #bbb;
+  --profile-empty-text: #f5f5f5;
+  --empty-img-brightness: 0.8;
+}
+
+/* Profile page layout - Updated for sidebar */
+.profile-page-container {
+  max-width: 1200px;
+  margin: 80px auto 20px 280px; /* Adjusted for sidebar */
+  padding: 20px;
+  background-color: var(--post-page-bg);
+  transition: background-color 0.3s ease;
+}
+
+.profile-page-content {
+  display: flex;
+  gap: 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.profile-main-column {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-sidebar-column {
+  width: 312px;
+  flex-shrink: 0;
+}
+
+/* Updated header styling */
+.profile-header-main {
+  background: var(--post-card-bg);
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid var(--post-border);
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.profile-header-avatar-info {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.profile-avatar-main {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--post-action-bg);
+  transition: border-color 0.3s ease;
+}
+
+.profile-info-main {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-name-main {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--post-text);
+  margin: 0 0 4px 0;
+  transition: color 0.3s ease;
+}
+
+.profile-username-main {
+  font-size: 16px;
+  color: var(--post-meta-text);
+  margin: 0;
+  transition: color 0.3s ease;
+}
+
+.profile-edit-btn {
+  background: var(--post-comment-submit-bg);
+  color: var(--post-comment-submit-text);
+  border: none;
+  border-radius: 20px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.2s;
+}
+
+.profile-edit-btn:hover {
+  background: var(--post-comment-submit-hover);
+  text-decoration: none;
+}
+
+/* Updated tabs styling */
+.profile-tabs-main {
+  display: flex;
+  background: var(--post-card-bg);
+  border-radius: 8px;
+  margin-bottom: 16px;
+  border: 1px solid var(--post-border);
+  overflow: hidden;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.profile-tab {
+  flex: 1;
+  padding: 14px 0;
+  background: none;
+  border: none;
+  border-right: 1px solid var(--post-border);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--post-meta-text);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.profile-tab:last-child {
+  border-right: none;
+}
+
+.profile-tab:hover {
+  background: var(--post-vote-bg);
+  color: var(--post-text);
+}
+
+.profile-tab-active {
+  background: var(--post-vote-bg);
+  color: var(--post-text);
+  position: relative;
+}
+
+.profile-tab-active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--post-comment-submit-bg);
+}
+
+/* Updated content area */
+.profile-content-main {
+  background: var(--post-card-bg);
+  border-radius: 8px;
+  padding: 20px;
+  border: 1px solid var(--post-border);
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.profile-content-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--post-light-border);
+}
+
+.showing-content-main {
+  font-size: 14px;
+  color: var(--post-meta-text);
+  font-weight: 500;
+  transition: color 0.3s ease;
+}
+
+.profile-create-post {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.profile-create-post-btn {
+  background: var(--post-comment-submit-bg);
+  color: var(--post-comment-submit-text);
+  border: none;
+  border-radius: 20px;
+  padding: 8px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.profile-create-post-btn:hover {
+  background: var(--post-comment-submit-hover);
+}
+
+.profile-sort-select {
+  padding: 8px 12px;
+  border: 1px solid var(--post-action-border);
+  border-radius: 20px;
+  background: var(--post-card-bg);
+  color: var(--post-text);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.profile-sort-select:hover {
+  border-color: var(--post-action-hover);
+}
+
+/* ========== PROFILE COMMENT STYLES ========== */
+
+/* Profile comments container */
+.profile-comments-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Profile comment card */
+.profile-comment-card {
+  background: var(--post-comment-bg);
+  border: 1px solid var(--post-light-border);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 12px;
+  transition: all 0.3s ease;
+}
+
+.profile-comment-card:hover {
+  border-color: var(--post-action-border);
+  background: var(--post-vote-bg);
+}
+
+/* Community header */
+.profile-comment-header {
+  margin-bottom: 12px;
+}
+
+.profile-comment-community {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.profile-comment-community-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--post-action-bg);
+}
+
+.profile-comment-community-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-comment-community-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--post-text);
+  text-decoration: none;
+}
+
+.profile-comment-community-name:hover {
+  text-decoration: underline;
+}
+
+.profile-comment-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85rem;
+  margin-top: 2px;
+}
+
+.profile-comment-author {
+  color: var(--post-meta-text);
+  font-weight: 500;
+}
+
+.profile-comment-time {
+  color: var(--post-meta-text);
+}
+
+/* Comment body */
+.profile-comment-body {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--post-text);
+  margin-bottom: 12px;
+  padding-left: 48px; /* Align with community avatar */
+}
+
+/* Post context */
+.profile-comment-post-context {
+  padding-left: 48px;
+  margin-bottom: 12px;
+}
+
+.profile-comment-post-text {
+  font-size: 0.9rem;
+  color: var(--post-meta-text);
+}
+
+.profile-comment-post-link {
+  color: var(--post-comment-submit-bg);
+  text-decoration: none;
+  font-weight: 600;
+  margin-left: 4px;
+}
+
+.profile-comment-post-link:hover {
+  text-decoration: underline;
+}
+
+.profile-comment-post-title {
+  font-weight: 600;
+  margin-left: 4px;
+}
+
+/* Comment stats (non-interactive) */
+.profile-comment-stats {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding-left: 48px;
+  border-top: 1px solid var(--post-light-border);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+
+.profile-comment-stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--post-meta-text);
+  font-size: 0.9rem;
+}
+
+.profile-comment-stat-icon {
+  font-size: 1rem;
+  opacity: 0.7;
+}
+
+.profile-comment-stat-count {
+  font-weight: 600;
+  color: var(--post-text);
+}
+
+.profile-comment-stat-text {
+  font-weight: 500;
+}
+
+/* ========== OVERVIEW COMMENTS SECTION ========== */
+
+.profile-overview-comments-section {
+  margin-top: 24px;
+  background: var(--post-comment-bg);
+  border-radius: 8px;
+  border: 1px solid var(--post-light-border);
+  overflow: hidden;
+}
+
+.profile-overview-section-title {
+  margin: 0;
+  padding: 16px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--post-text);
+  border-bottom: 1px solid var(--post-light-border);
+  background: var(--post-vote-bg);
+}
+
+.profile-view-all-btn {
+  width: 100%;
+  padding: 14px;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--post-light-border);
+  color: var(--post-comment-submit-bg);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.profile-view-all-btn:hover {
+  background-color: var(--post-vote-bg);
+}
+
+/* Overview content */
+.profile-overview-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Empty state */
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+}
+
+.empty-img {
+  width: 80px;
+  height: 80px;
+  margin-bottom: 12px;
+  filter: brightness(var(--empty-img-brightness, 1));
+  transition: filter 0.3s ease;
+}
+
+.empty-text {
+  font-size: 1rem;
+  color: var(--post-meta-text);
+  margin: 0;
+  transition: color 0.3s ease;
+}
+
+/* ========== RESPONSIVE DESIGN ========== */
+
+@media (max-width: 960px) {
+  .profile-page-container {
+    margin-left: 0;
+    margin-top: 80px;
+  }
+  
+  .profile-sidebar-column {
+    width: 100%;
+    order: -1;
+  }
+  
+  .profile-page-content {
+    flex-direction: column;
+  }
+  
+  .profile-header-main {
+    flex-direction: column;
+    gap: 16px;
+    text-align: center;
+  }
+  
+  .profile-header-avatar-info {
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .profile-content-header {
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  
+  .profile-tabs-main {
+    flex-wrap: wrap;
+  }
+  
+  .profile-tab {
+    flex: 0 0 33.333%;
+    border-bottom: 1px solid var(--post-border);
+  }
+  
+  .profile-tab:nth-child(3n) {
+    border-right: none;
+  }
+  
+  /* Adjust comment display for mobile */
+  .profile-comment-body,
+  .profile-comment-post-context,
+  .profile-comment-stats {
+    padding-left: 0;
+  }
+  
+  .profile-comment-community {
+    margin-bottom: 8px;
+  }
+}
+
+@media (max-width: 768px) {
+  .profile-page-container {
+    padding: 8px;
+  }
+  
+  .profile-tab {
+    flex: 0 0 50%;
+  }
+  
+  .profile-tab:nth-child(2n) {
+    border-right: none;
+  }
+  
+  .profile-create-post {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 480px) {
+  .profile-tab {
+    flex: 0 0 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--post-border);
+  }
+  
+  .profile-tab:last-child {
+    border-bottom: none;
+  }
+  
+  .profile-comment-card {
+    padding: 12px;
+  }
+  
+  .profile-comment-community-avatar {
+    width: 32px;
+    height: 32px;
+  }
+  
+  .profile-comment-stats {
+    justify-content: space-between;
+  }
+}
+
+/* ========== SMOOTH TRANSITIONS ========== */
+.profile-page-container,
+.profile-header-main,
+.profile-avatar-main,
+.profile-name-main,
+.profile-username-main,
+.profile-edit-btn,
+.profile-tabs-main,
+.profile-tab,
+.profile-content-main,
+.profile-content-header,
+.showing-content-main,
+.profile-create-post-btn,
+.profile-sort-select,
+.profile-comment-card,
+.empty-state,
+.empty-img,
+.empty-text,
+.profile-comment-community-avatar,
+.profile-comment-community-name,
+.profile-comment-author,
+.profile-comment-time,
+.profile-comment-body,
+.profile-comment-post-text,
+.profile-comment-post-link,
+.profile-comment-stat,
+.profile-comment-stat-icon,
+.profile-comment-stat-count,
+.profile-overview-comments-section,
+.profile-overview-section-title,
+.profile-view-all-btn {
+  transition: background-color 0.3s ease,
+              color 0.3s ease,
+              border-color 0.3s ease,
+              filter 0.3s ease;
+}
+
+/* ========== RESET CONFLICTING STYLES ========== */
+/* Prevent any CommentWithVotes styles from affecting the profile page */
+.profile-page-container .comment-line-container,
+.profile-page-container .comment-vertical-line,
+.profile-page-container .expand-collapse-btn,
+.profile-page-container .comment-replies,
+.profile-page-container .reply-input-area {
+  display: none !important;
+}
+
+/* Ensure our profile comments don't inherit unwanted styles */
+.profile-comment-card {
+  position: static !important;
+  margin: 0 !important;
+  border: 1px solid var(--post-light-border) !important;
+}
+
+.profile-comment-card * {
+  box-sizing: border-box;
+}
+/* ========== DISABLE ALL INTERACTION IN PROFILE COMMENTS ========== */
+
+/* Disable pointer events on all profile comment elements */
+.profile-comment-card,
+.profile-comment-card * {
+  cursor: default !important;
+  user-select: text !important;
+}
+
+/* Specifically disable interaction on stats */
+.profile-comment-stats,
+.profile-comment-stat,
+.profile-comment-stat-text {
+  pointer-events: none !important;
+  cursor: default !important;
+}
+
+/* Hide any button-like elements */
+.profile-comment-card button,
+.profile-comment-card .btn,
+.profile-comment-card .button,
+.profile-comment-card input[type="button"],
+.profile-comment-card input[type="submit"],
+.profile-comment-card [role="button"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
+
+/* Make sure links are still clickable */
+.profile-comment-community-name,
+.profile-comment-post-link {
+  pointer-events: auto !important;
+  cursor: pointer !important;
+}
+
+/* Loading state */
+.profile-comment-loading {
+  padding: 20px;
+  text-align: center;
+  color: var(--post-meta-text);
+  font-style: italic;
+}

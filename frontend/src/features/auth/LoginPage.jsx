@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import api from '../../shared/api'
 import AuthCard from './AuthCard'
 import FormField from './FormField'
@@ -12,6 +12,7 @@ function LoginPage() {
   const [serverError, setServerError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const location = useLocation()
   const { login } = useAuth()
 
   function handleChange(e) {
@@ -33,7 +34,7 @@ function LoginPage() {
         password: values.password,
       })
       login(response.data.token, response.data.user)
-      navigate('/')
+      navigate(location.state?.from || '/')
     } catch (error) {
       setServerError(error.response?.data?.message || 'Something went wrong. Try again.')
     } finally {
@@ -78,7 +79,7 @@ function LoginPage() {
 
       <p className="mt-4 text-sm text-muted">
         New to Reddit?{' '}
-        <Link to="/register" className="font-bold text-link">
+        <Link to="/register" state={location.state} className="font-bold text-link">
           Sign Up
         </Link>
       </p>

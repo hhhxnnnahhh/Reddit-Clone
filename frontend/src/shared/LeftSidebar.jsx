@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   House,
@@ -22,7 +22,9 @@ import {
   Mic,
   Rocket,
   Accessibility,
+  List,
 } from 'lucide-react'
+import { usePosts } from '../features/posts/usePosts'
 
 const mainLinks = [
   { to: '/', label: 'Home', icon: House },
@@ -33,22 +35,22 @@ const mainLinks = [
 ]
 
 const resources = [
-  { label: 'About Reddit', icon: Info },
-  { label: 'Advertise', icon: Megaphone },
-  { label: 'Developer Platform', icon: Hexagon },
-  { label: 'Reddit Pro', icon: ChartPie, badge: 'BETA' },
-  { label: 'Help', icon: CircleHelp },
-  { label: 'Blog', icon: BookOpen },
-  { label: 'Careers', icon: Briefcase },
+  { label: 'About Reddit', icon: Info, to: '/resources/about' },
+  { label: 'Advertise', icon: Megaphone, to: '/resources/advertise' },
+  { label: 'Developer Platform', icon: Hexagon, to: '/resources/developer-platform' },
+  { label: 'Reddit Pro', icon: ChartPie, badge: 'BETA', to: '/resources/reddit-pro' },
+  { label: 'Help', icon: CircleHelp, to: '/resources/help' },
+  { label: 'Blog', icon: BookOpen, to: '/resources/blog' },
+  { label: 'Careers', icon: Briefcase, to: '/resources/careers' },
   { label: 'Press', icon: Mic, href: 'https://www.redditinc.com/press' },
-  { label: 'Best of Reddit', icon: Rocket },
+  { label: 'Best of Reddit', icon: Rocket, to: '/resources/best-of-reddit' },
 ]
 
 const policies = [
-  { label: 'Reddit Rules', icon: BookOpen },
-  { label: 'Privacy Policy', icon: BookOpen },
+  { label: 'Reddit Rules', icon: BookOpen, to: '/resources/rules' },
+  { label: 'Privacy Policy', icon: BookOpen, to: '/resources/privacy' },
   { label: 'User Agreement', icon: BookOpen, href: 'https://www.redditinc.com/policies/user-agreement' },
-  { label: 'Accessibility', icon: Accessibility },
+  { label: 'Accessibility', icon: Accessibility, to: '/resources/accessibility' },
 ]
 
 const rowClass = 'flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-sm hover:bg-surface-hover'
@@ -90,6 +92,15 @@ function ResourceRow({ item }) {
       </a>
     )
   }
+
+  if (item.to) {
+    return (
+      <NavLink to={item.to} className={navLinkClass}>
+        {content}
+      </NavLink>
+    )
+  }
+
   return (
     <button type="button" className={rowClass}>
       {content}
@@ -98,6 +109,32 @@ function ResourceRow({ item }) {
 }
 
 function LeftSidebar({ open, onToggle }) {
+  const { account } = usePosts()
+  const [recentCommunities, setRecentCommunities] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('recentCommunities')) || []
+    } catch {
+      return []
+    }
+  })
+
+  useEffect(() => {
+    const syncRecent = () => {
+      try {
+        setRecentCommunities(JSON.parse(localStorage.getItem('recentCommunities')) || [])
+      } catch {
+        setRecentCommunities([])
+      }
+    }
+
+    window.addEventListener('recentCommunitiesUpdated', syncRecent)
+    window.addEventListener('storage', syncRecent)
+    return () => {
+      window.removeEventListener('recentCommunitiesUpdated', syncRecent)
+      window.removeEventListener('storage', syncRecent)
+    }
+  }, [])
+
   return (
     <div className="relative hidden shrink-0 lg:block">
       {open && (
@@ -131,18 +168,48 @@ function LeftSidebar({ open, onToggle }) {
           </Section>
 
           <Section title="Custom feeds">
-            <button type="button" className={rowClass}>
+            <NavLink to="/feeds" end className={navLinkClass}>
               <Plus size={20} />
-              Create Custom Feed
-            </button>
+              Browse Custom Feeds
+            </NavLink>
+            {account.customFeeds.map(({ id, name }) => (
+              <NavLink key={id} to={`/feeds?feed=${id}`} className={rowClass}>
+                <List size={20} />
+                {name}
+              </NavLink>
+            ))}
           </Section>
 
           <Section title="Recent">
-            <p className="px-4 py-2 text-sm text-muted">No recent communities yet.</p>
+            {recentCommunities.length === 0 ? (
+              <p className="px-4 py-2 text-sm text-muted">No recent communities yet.</p>
+            ) : (
+              recentCommunities.map((community) => (
+                <NavLink
+                  key={community.name}
+                  to={community.link || `/community/${community.name}`}
+                  className={navLinkClass}
+                >
+                  {community.image ? (
+                    <img
+                      src={community.image}
+                      alt={community.name}
+                      className="h-5 w-5 rounded-full object-cover"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none'
+                      }}
+                    />
+                  ) : (
+                    <Users size={20} />
+                  )}
+                  <span className="truncate">r/{community.name}</span>
+                </NavLink>
+              ))
+            )}
           </Section>
 
           <Section title="Communities">
-            <NavLink to="/communities" className={navLinkClass}>
+            <NavLink to="/communities/manage" className={navLinkClass}>
               <Settings size={20} />
               Manage Communities
             </NavLink>

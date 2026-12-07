@@ -1,6 +1,8 @@
-
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { getProfiles } from '../../services/profileDirectory';
+import CommunityCard from '../../features/communities/CommunityCard';
+import { usePosts } from '../../features/posts/usePosts';
 import './SearchResultsPage.css';
 
 const API_URL =
@@ -19,15 +21,13 @@ function SearchResultsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const { communities: localCommunities, account, user } = usePosts();
+
   useEffect(() => {
     const query = searchTerm.trim();
 
     if (!query) {
-      setResults({
-        users: [],
-        communities: [],
-        posts: [],
-      });
+      setResults({ users: [], communities: [], posts: [] });
       setError('');
       setLoading(false);
       return;
@@ -50,10 +50,40 @@ function SearchResultsPage() {
         }
 
         const data = await response.json();
-        setResults(data);
+
+        setResults({
+          users: Array.isArray(data.users) ? data.users : [],
+          communities: Array.isArray(data.communities)
+            ? data.communities
+            : [],
+          posts: Array.isArray(data.posts) ? data.posts : [],
+        });
       } catch (err) {
         if (err.name !== 'AbortError') {
-          setError('Could not load search results. Please try again.');
+          const normalizedQuery = query
+            .toLowerCase()
+            .replace(/^r\//, '')
+            .replace(/^u\//, '');
+
+          const localUsers = getProfiles().filter((profile) =>
+            profile.username.toLowerCase().includes(normalizedQuery) ||
+            profile.displayName.toLowerCase().includes(normalizedQuery)
+          );
+
+          const localCommunityResults = localCommunities.filter(
+            (community) =>
+              community.name.toLowerCase().includes(normalizedQuery) ||
+              community.title.toLowerCase().includes(normalizedQuery) ||
+              community.description.toLowerCase().includes(normalizedQuery)
+          );
+
+          setResults({
+            users: localUsers,
+            communities: localCommunityResults,
+            posts: [],
+          });
+
+          setError('');
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -65,7 +95,7 @@ function SearchResultsPage() {
     search();
 
     return () => controller.abort();
-  }, [searchTerm]);
+  }, [searchTerm, localCommunities]);
 
   function handleSearchChange(event) {
     setSearchParams(
@@ -103,16 +133,22 @@ function SearchResultsPage() {
             <h2>Users</h2>
 
             {results.users.length > 0 ? (
-              results.users.map((user) => (
-                <div className="result-card" key={user.id}>
+              results.users.map((profile) => (
+                <div className="result-card" key={profile.id}>
                   <div className="result-avatar">
-                    {user.username.charAt(0).toUpperCase()}
+                    {profile.username.charAt(0).toUpperCase()}
                   </div>
 
                   <div>
-                    <h3>{user.displayName}</h3>
-                    <p>@{user.username}</p>
-                    <p>{user.bio}</p>
+                    <h3>
+                      <Link
+                        to={`/user/${encodeURIComponent(profile.username)}`}
+                      >
+                        {profile.displayName}
+                      </Link>
+                    </h3>
+                    <p>@{profile.username}</p>
+                    <p>{profile.bio}</p>
                   </div>
                 </div>
               ))
@@ -126,18 +162,12 @@ function SearchResultsPage() {
 
             {results.communities.length > 0 ? (
               results.communities.map((community) => (
-                <div className="result-card" key={community.id}>
-                  <div className="result-avatar">r/</div>
-
-                  <div>
-                    <h3>r/{community.name}</h3>
-                    <p>{community.title}</p>
-                    <p>{community.description}</p>
-                    <p>
-                      {community.members.toLocaleString()} members
-                    </p>
-                  </div>
-                </div>
+                <CommunityCard
+                  key={community.id}
+                  community={community}
+                  account={account}
+                  user={user}
+                />
               ))
             ) : (
               <p className="no-results">
@@ -152,7 +182,7 @@ function SearchResultsPage() {
             {results.posts.length > 0 ? (
               results.posts.map((post) => (
                 <div className="result-card" key={post.id}>
-                  <div className="result-avatar">⬆</div>
+                  <div className="result-avatar">↗</div>
 
                   <div>
                     <h3>{post.title}</h3>
@@ -175,4 +205,3 @@ function SearchResultsPage() {
 }
 
 export default SearchResultsPage;
-
