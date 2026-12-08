@@ -36,6 +36,8 @@ const searchRoutes = require('./routes/search');
 const draftRoutes = require('./routes/drafts');
 const authRoutes = require('./routes/auth');
 const meRoutes = require('./routes/me');
+const communityPostsRoutes = require('./routes/communityPosts');
+const postRoutes = require('./routes/posts');
 
 // Temporarily disabled: ES Module routes
 // const communitiesRoutes = require('./src/routes/communities');
@@ -48,6 +50,8 @@ app.use('/api/search', searchRoutes);
 app.use('/api/drafts', draftRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/me', meRoutes);
+app.use('/api/communities', communityPostsRoutes);
+app.use('/api/posts', postRoutes);
 
 // Temporarily disabled until ES Module compatibility is resolved
 // app.use('/api/communities', communitiesRoutes);

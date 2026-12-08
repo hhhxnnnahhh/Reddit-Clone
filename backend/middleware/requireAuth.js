@@ -25,4 +25,22 @@ async function requireAuth(req, res, next) {
   }
 }
 
-module.exports = { requireAuth, makeToken };
+// Optional auth: attaches req.user if a valid Bearer token is present, otherwise leaves req.user = null.
+async function optionalAuth(req, res, next) {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) {
+    req.user = null;
+    return next();
+  }
+  const token = header.slice(7);
+  try {
+    const payload = jwt.verify(token, JWT_SECRET);
+    const user = await User.findById(payload.userId);
+    req.user = user || null;
+  } catch {
+    req.user = null;
+  }
+  next();
+}
+
+module.exports = { requireAuth, optionalAuth, makeToken };

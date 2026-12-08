@@ -1,6 +1,8 @@
 const express = require('express');
 const multer = require('multer');
 const { publicUser } = require('../models/User');
+const { Vote } = require('../models/Vote');
+const { Post } = require('../models/Post');
 const { requireAuth } = require('../middleware/requireAuth');
 
 const router = express.Router();
@@ -67,5 +69,63 @@ router.post('/avatar', (req, res) => {
     res.json({ user: publicUser(req.user) });
   });
 });
+
+async function listVotedPosts(req, res, voteValue, next) {
+  try {
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const rawLimit = Number.parseInt(req.query.limit, 10) || 10;
+    const limit = Math.min(50, Math.max(1, rawLimit));
+
+    const visiblePostIds = await Post.find({ isRemoved: false }).distinct('_id');
+    const voteFilter = {
+      userId: req.user._id,
+      value: voteValue,
+      postId: { $in: visiblePostIds },
+    };
+
+    const [votes, totalPosts] = await Promise.all([
+      Vote.find(voteFilter)
+        .sort({ updatedAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate({
+          path: 'postId',
+          populate: [
+            { path: 'authorId', select: 'username displayName avatarUrl' },
+            { path: 'communityId', select: 'name title avatar' },
+          ],
+        })
+        .lean(),
+      Vote.countDocuments(voteFilter),
+    ]);
+
+    const posts = votes
+      .filter((v) => v.postId)
+      .map((v) => ({
+        ...v.postId,
+        id: v.postId._id.toString(),
+        author: v.postId.authorId || null,
+        community: v.postId.communityId || null,
+        userVote: voteValue,
+        votedAt: v.updatedAt,
+      }));
+
+    return res.json({
+      posts,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(totalPosts / limit)),
+      totalPosts,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/me/upvoted
+router.get('/upvoted', (req, res, next) => listVotedPosts(req, res, 1, next));
+
+// GET /api/me/downvoted
+router.get('/downvoted', (req, res, next) => listVotedPosts(req, res, -1, next));
 
 module.exports = router;
