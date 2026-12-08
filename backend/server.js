@@ -11,6 +11,9 @@ const { Server } = require('socket.io');
 
 dotenv.config();
 
+const connectDB = require('./db');
+connectDB();
+
 const app = express();
 const PORT = process.env.PORT || 5001;
 
@@ -31,6 +34,8 @@ app.use(cors({
 const userRoutes = require('./routes/users');
 const searchRoutes = require('./routes/search');
 const draftRoutes = require('./routes/drafts');
+const authRoutes = require('./routes/auth');
+const meRoutes = require('./routes/me');
 
 // Temporarily disabled: ES Module routes
 // const communitiesRoutes = require('./src/routes/communities');
@@ -41,6 +46,8 @@ const chatbotRoutes = require('./src/routes/chatbot');
 app.use('/api/users', userRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/drafts', draftRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/me', meRoutes);
 
 // Temporarily disabled until ES Module compatibility is resolved
 // app.use('/api/communities', communitiesRoutes);
