@@ -3,6 +3,8 @@ import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { usePosts } from "../features/posts/usePosts";
+import { usePostApi } from "../features/posts/usePostApi";
+import { livePost, livePostsEnabled } from "../services/postApi";
 import VoteButton from "../features/posts/VoteButton";
 import CommentSection from "../features/posts/CommentSection";
 import AISummary from "../features/posts/AISummary";
@@ -52,7 +54,9 @@ export default function PostDetailPage({
   } = usePosts();
 
   // Find the selected post
-  const storedPost = posts.find((item) => item.id === postId);
+  const localPost = posts.find((item) => item.id === postId);
+  const remote = usePostApi(livePostsEnabled && !localPost ? `/posts/${postId}` : null);
+  const storedPost = remote.data?.post ? livePost(remote.data.post) : localPost;
 
   // Adapt the stored post to the format used by the detail page
   const post = storedPost
@@ -66,7 +70,7 @@ export default function PostDetailPage({
         community: {
           name: storedPost.community?.replace(/^r\//, ""),
         },
-        score: storedPost.upvotes ?? 0,
+        score: (storedPost.upvotes ?? 0) - (storedPost.downvotes ?? 0),
         userVote: storedPost.userVote ?? 0,
       }
     : null;
@@ -90,14 +94,14 @@ export default function PostDetailPage({
 
   // Record the post in the user's viewing history
   useEffect(() => {
-    if (!user || !storedPost?.id) return;
+    if (!user || !storedPost?.id || storedPost.fromApi) return;
 
     try {
       recordPostView(user, storedPost.id);
     } catch (error) {
       console.error("Could not record the post view:", error);
     }
-  }, [user, storedPost?.id]);
+  }, [user, storedPost?.id, storedPost?.fromApi]);
 
   // Handle navigation back
   function handleBack() {
@@ -109,11 +113,13 @@ export default function PostDetailPage({
   }
 
   // Show an error if the post does not exist
+  if (remote.loading) return <p role="status">Loading post…</p>;
+
   if (!post) {
     return (
       <div className="mt-20 flex flex-col items-center gap-4 text-center">
         <p className="text-base text-red-500">
-          Post not found.
+          {remote.error || "Post not found."}
         </p>
 
         <button
@@ -128,7 +134,7 @@ export default function PostDetailPage({
   }
 
   // Calculate the current comment count, including replies
-  const commentCount = comments.filter(
+  const commentCount = post.fromApi ? post.commentsCount : comments.filter(
     (comment) =>
       comment.postId === post.id && !comment.isDeleted
   ).length;
@@ -199,6 +205,7 @@ export default function PostDetailPage({
             initialScore={post.score}
             initialVote={post.userVote}
             disabled={!user}
+            fromApi={post.fromApi}
           />
 
           <button
@@ -219,6 +226,7 @@ export default function PostDetailPage({
             account={account}
             onDelete={() => navigate("/", { replace: true })}
             allowModeration={isModerator}
+            onChange={remote.refresh}
           />
 
         </div>

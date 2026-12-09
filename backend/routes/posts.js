@@ -3,8 +3,11 @@ const mongoose = require('mongoose');
 const { Post } = require('../models/Post');
 const { Vote } = require('../models/Vote');
 const { requireAuth } = require('../middleware/requireAuth');
+const feedRoutes = require('./postFeed');
 
 const router = express.Router();
+
+router.use(feedRoutes);
 
 // POST /api/posts/:postId/vote  (body: { value: 1 | -1 | 0 })
 router.post('/:postId/vote', requireAuth, async (req, res, next) => {

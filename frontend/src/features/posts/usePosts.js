@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { useMemo, useSyncExternalStore } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import {
@@ -49,4 +50,22 @@ export function usePosts() {
     account,
     user,
   }
+}
+
+export function usePostListQuery(defaultSort = 'new') {
+  const [params, setParams] = useSearchParams()
+  const requestedSort = params.get('sort')
+  const sort = ['new', 'top'].includes(requestedSort) ? requestedSort : defaultSort
+  const requestedPage = Number(params.get('page'))
+  const page = Number.isSafeInteger(requestedPage) ? Math.min(10000, Math.max(1, requestedPage)) : 1
+
+  function changePage(nextPage, nextSort = sort) {
+    const next = new URLSearchParams(params)
+    if (nextSort === defaultSort) next.delete('sort')
+    else next.set('sort', nextSort)
+    next.delete('page')
+    if (nextPage > 1) next.set('page', String(nextPage))
+    setParams(next)
+  }
+  return { page, sort, changePage }
 }
