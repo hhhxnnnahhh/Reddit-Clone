@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { usePosts } from '../features/posts/usePosts'
+import { useCommunities } from '../features/communities/useCommunities'
 import { communityPath } from '../services/postStore'
 
 function formatMembers(count) {
@@ -8,16 +8,19 @@ function formatMembers(count) {
 }
 
 function RightSidebar() {
-  const { communities } = usePosts()
+  const { communities, loading, error } = useCommunities()
   const popular = [...communities].sort((a, b) => b.members - a.members).slice(0, 5)
 
   return (
     <aside className="hidden w-80 shrink-0 py-4 lg:block">
       <div className="rounded border border-border bg-surface p-4">
         <h2 className="mb-2 text-xs font-bold uppercase text-muted">Popular Communities</h2>
-        {popular.length === 0 ? (
+        {loading && <p role="status" className="text-sm text-muted">Loading communities...</p>}
+        {error && <p role="alert" className="text-sm text-muted">Could not load popular communities.</p>}
+        {!loading && !error && popular.length === 0 && (
           <p className="text-sm text-muted">Nothing here yet.</p>
-        ) : (
+        )}
+        {popular.length > 0 && (
           <ul>
             {popular.map((community, index) => (
               <li key={community.id}>
