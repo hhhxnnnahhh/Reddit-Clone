@@ -1,6 +1,8 @@
 
 const express = require("express");
 const router = express.Router();
+const { optionalAuth } = require('../middleware/requireAuth');
+const { searchCommunities } = require('../services/communityService');
 
 // Temporary mock users for search
 const users = [
@@ -36,37 +38,6 @@ const users = [
     }
 ];
 
-const communities = [
-    {
-        id: "community1",
-        name: "programming",
-        title: "Programming",
-        description: "A community for discussing programming, coding, and software development.",
-        members: 150000
-    },
-    {
-        id: "community2",
-        name: "webdev",
-        title: "Web Development",
-        description: "Everything about frontend, backend, and full-stack web development.",
-        members: 85000
-    },
-    {
-        id: "community3",
-        name: "MachineLearning",
-        title: "Machine Learning",
-        description: "Discuss machine learning, artificial intelligence, and data science.",
-        members: 120000
-    },
-    {
-        id: "community4",
-        name: "students",
-        title: "Students",
-        description: "A place for students to share experiences, ask questions, and help each other.",
-        members: 45000
-    }
-];
-
 // Search users by username or display name
 router.get("/users", (req, res) => {
     const query = req.query.q;
@@ -85,22 +56,9 @@ router.get("/users", (req, res) => {
     res.json(results);
 });
 
-router.get("/communities", (req, res) => {
-    const query = req.query.q;
-
-    if (!query || !query.trim()) {
-        return res.json([]);
-    }
-
-    const searchText = query.trim().toLowerCase();
-
-    const results = communities.filter(community =>
-        community.name.toLowerCase().includes(searchText) ||
-        community.title.toLowerCase().includes(searchText) ||
-        community.description.toLowerCase().includes(searchText)
-    );
-
-    res.json(results);
+router.get('/communities', optionalAuth, async (req, res) => {
+    const query = typeof req.query.q === 'string' ? req.query.q : '';
+    res.json(await searchCommunities(query, req.user?._id));
 });
 
 
@@ -159,8 +117,8 @@ const posts = [
 ];
 
 // General search across users, communities, and posts
-router.get("/", (req, res) => {
-    const query = req.query.q;
+router.get("/", optionalAuth, async (req, res) => {
+    const query = typeof req.query.q === 'string' ? req.query.q : '';
 
     if (!query || !query.trim()) {
         return res.json({
@@ -177,11 +135,7 @@ router.get("/", (req, res) => {
         user.displayName.toLowerCase().includes(searchText)
     );
 
-    const matchingCommunities = communities.filter((community) =>
-        community.name.toLowerCase().includes(searchText) ||
-        community.title.toLowerCase().includes(searchText) ||
-        community.description.toLowerCase().includes(searchText)
-    );
+    const matchingCommunities = await searchCommunities(query, req.user?._id);
 
     const matchingPosts = posts.filter((post) =>
         post.title.toLowerCase().includes(searchText) ||

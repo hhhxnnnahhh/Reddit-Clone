@@ -1,19 +1,30 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import api from '../../shared/api'
+import { refreshCommunities, useCommunityApi } from './useCommunities'
 import { communityPath, toggleCommunityMembership } from '../../services/postStore'
 
 const buttonClass = 'inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-sm font-semibold hover:bg-surface-hover'
 
 export function CommunityMembership({ community, user, account }) {
   const [error, setError] = useState('')
-  const joined = account.joined.includes(community.id)
+  const [pending, setPending] = useState(false)
+  const joined = useCommunityApi ? community.joined : account.joined.includes(community.id)
 
-  function toggle() {
+  async function toggle() {
     setError('')
     try {
-      toggleCommunityMembership(user, community.id)
+      if (useCommunityApi) {
+        setPending(true)
+        await api.post(joined ? '/memberships/unjoin' : '/memberships/join', { communityId: community.id })
+        refreshCommunities()
+      } else {
+        toggleCommunityMembership(user, community.id)
+      }
     } catch (err) {
-      setError(err.message)
+      setError(err.response?.data?.message || err.message)
+    } finally {
+      setPending(false)
     }
   }
 
@@ -21,7 +32,7 @@ export function CommunityMembership({ community, user, account }) {
 
   return (
     <div>
-      <button type="button" className={buttonClass} onClick={toggle}>
+      <button type="button" className={buttonClass} onClick={toggle} disabled={pending}>
         {joined ? 'Leave' : 'Join'}
       </button>
       {error && <p role="alert" className="text-sm text-muted">{error}</p>}

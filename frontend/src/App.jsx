@@ -23,6 +23,7 @@ import SearchCommunitiesPage from './pages/search/SearchCommunitiesPage'
 
 // Pair 3: posts
 import PostDetailPage from './pages/PostDetailPage'
+import PostHistory from './features/posts/PostHistory'
 import PostFeedPage from './features/posts/PostFeedPage'
 import PostEditorPage from './features/posts/PostEditorPage'
 
@@ -124,6 +125,7 @@ function App() {
           <Route path="/post/:postId/edit" element={<PostEditorPage />} />
 
           {/* Saved and hidden posts */}
+          <Route path="/history" element={<><h1 className="mb-4 text-2xl font-bold">History</h1><PostHistory /></>} />
           <Route path="/saved" element={<PostFeedPage list="saved" />} />
           <Route path="/hidden" element={<PostFeedPage list="hidden" />} />
         </Route>

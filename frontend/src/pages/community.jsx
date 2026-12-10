@@ -1,7 +1,8 @@
-﻿import { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PostList from '../features/posts/PostList'
 import { usePosts } from '../features/posts/usePosts'
+import { useCommunityApi, useCommunityRequest } from '../features/communities/useCommunities'
 import { CommunityMembership } from '../features/communities/CommunityCard'
 import { postAccountId } from '../services/postStore'
 
@@ -9,7 +10,7 @@ const buttonClass = 'inline-flex min-h-9 items-center rounded-lg border border-b
 
 function CommunityContent({ community, posts, user, account }) {
   const [modMode, setModMode] = useState(false)
-  const isModerator = Boolean(user) && community.moderatorId === postAccountId(user)
+  const isModerator = Boolean(user) && (community.isModerator ?? community.moderatorId === postAccountId(user))
   const visible = posts.filter((post) => post.community === `r/${community.name}` && (modMode || !account.hidden.includes(post.id)))
 
   useEffect(() => {
@@ -54,15 +55,36 @@ function CommunityContent({ community, posts, user, account }) {
           </div>
         </div>
       </header>
-      <PostList posts={visible} account={account} user={user} allowModeration={isModerator && modMode} empty="There are no visible posts in this community." />
+      {useCommunityApi && <CommunityDatabasePosts name={community.name} userId={user?.id} hasLocalPosts={visible.length > 0} />}
+      {(!useCommunityApi || visible.length > 0) && <PostList posts={visible} account={account} user={user} allowModeration={isModerator && modMode} empty="There are no visible posts in this community." />}
     </section>
+  )
+}
+
+function CommunityDatabasePosts({ name, userId, hasLocalPosts }) {
+  const { data, loading, error } = useCommunityRequest(`/communities/${encodeURIComponent(name)}/posts`, userId)
+  if (loading) return <p role="status">Loading community posts...</p>
+  if (error) return <p role="alert">{error}</p>
+  if (!data?.posts.length) return hasLocalPosts ? null : <p className="text-muted">No published posts yet.</p>
+  return (
+    <ul className="space-y-2" aria-label="Published community posts">
+      {data.posts.map((post) => (
+        <li key={post.id} className="rounded-xl border border-border bg-surface p-4">
+          <Link className="font-semibold hover:underline" to={`/post/${post.id}`}>{post.title}</Link>
+        </li>
+      ))}
+    </ul>
   )
 }
 
 export default function Community() {
   const { name } = useParams()
   const { posts, communities, account, user } = usePosts()
-  const community = communities.find((item) => item.name.toLowerCase() === name.toLowerCase())
+  const { data, error, loading } = useCommunityRequest(`/communities/${encodeURIComponent(name)}`, user?.id)
+  const community = useCommunityApi ? data : communities.find((item) => item.name.toLowerCase() === name.toLowerCase())
+
+  if (loading) return <p role="status">Loading community...</p>
+  if (error) return <p role="alert">{error}</p>
 
   if (!community) return <p role="alert">Community not found.</p>
 

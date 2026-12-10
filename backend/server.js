@@ -38,24 +38,25 @@ const authRoutes = require('./routes/auth');
 const meRoutes = require('./routes/me');
 const communityPostsRoutes = require('./routes/communityPosts');
 const postRoutes = require('./routes/posts');
+const historyRoutes = require('./routes/history');
 
-// Temporarily disabled: ES Module routes
-// const communitiesRoutes = require('./src/routes/communities');
-// const membershipsRouter = require('./src/routes/membershipRoute');
+const communitiesRoutes = require('./routes/communities');
+const membershipsRouter = require('./routes/memberships');
 
 const chatbotRoutes = require('./src/routes/chatbot');
 
-app.use('/api/users', userRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/drafts', draftRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/me/history', historyRoutes);
+app.use('/api/users/history', historyRoutes);
+app.use('/api/users', userRoutes);
 app.use('/api/me', meRoutes);
 app.use('/api/communities', communityPostsRoutes);
 app.use('/api/posts', postRoutes);
 
-// Temporarily disabled until ES Module compatibility is resolved
-// app.use('/api/communities', communitiesRoutes);
-// app.use('/api/memberships', membershipsRouter);
+app.use('/api/communities', communitiesRoutes);
+app.use('/api/memberships', membershipsRouter);
 
 app.use('/api/chatbot', chatbotRoutes);
 

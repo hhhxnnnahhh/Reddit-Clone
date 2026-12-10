@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { usePosts } from '../features/posts/usePosts';
-import { communityPath, postAccountId, toggleCommunityMembership } from '../services/postStore';
+import { CommunityMembership } from '../features/communities/CommunityCard';
+import { useCommunities, useCommunityApi } from '../features/communities/useCommunities';
+import { communityPath, postAccountId } from '../services/postStore';
 
 export default function ManageCommunitiesPage() {
-  const { communities, account, user } = usePosts();
+  const { communities, account, user, loading, error } = useCommunities();
+  const joined = (c) => useCommunityApi ? c.joined : account.joined.includes(c.id);
+  const moderates = (c) => c.isModerator ?? (Boolean(user) && c.moderatorId === currentAccountId);
   const [filter, setFilter] = useState('all'); // 'all' | 'joined' | 'moderating'
   const [query, setQuery] = useState('');
   const currentAccountId = postAccountId(user);
 
   const filtered = communities.filter((c) => {
-    const isJoined = account.joined.includes(c.id);
-    const isMod = Boolean(currentAccountId) && c.moderatorId === currentAccountId;
+    const isJoined = joined(c);
+    const isMod = moderates(c);
     if (filter === 'joined' && !isJoined) return false;
     if (filter === 'moderating' && !isMod) return false;
     if (query.trim() && !c.name.toLowerCase().includes(query.trim().toLowerCase())) return false;
@@ -38,10 +41,10 @@ export default function ManageCommunitiesPage() {
       <div className="flex flex-wrap items-center gap-2">
         {[
           { id: 'all', label: `All (${communities.length})` },
-          { id: 'joined', label: `Joined (${account.joined.length})` },
+          { id: 'joined', label: `Joined (${communities.filter(joined).length})` },
           {
             id: 'moderating',
-            label: `Moderating (${communities.filter((c) => currentAccountId && c.moderatorId === currentAccountId).length})`,
+            label: `Moderating (${communities.filter(moderates).length})`,
           },
         ].map((tab) => (
           <button
@@ -65,8 +68,7 @@ export default function ManageCommunitiesPage() {
 
       <div className="space-y-3">
         {filtered.map((community) => {
-          const isJoined = account.joined.includes(community.id);
-          const isMod = Boolean(currentAccountId) && community.moderatorId === currentAccountId;
+          const isMod = moderates(community);
 
           return (
             <div
@@ -88,20 +90,14 @@ export default function ManageCommunitiesPage() {
                 <p className="mt-1 text-xs text-muted">{community.members.toLocaleString()} members</p>
               </div>
 
-              {user && (
-                <button
-                  type="button"
-                  onClick={() => toggleCommunityMembership(user, community.id)}
-                  className="rounded-full border border-border px-4 py-1.5 text-sm font-semibold hover:bg-surface-hover"
-                >
-                  {isJoined ? 'Joined' : 'Join'}
-                </button>
-              )}
+              <CommunityMembership community={community} user={user} account={account} />
             </div>
           );
         })}
 
-        {!filtered.length && (
+        {loading && <p role="status">Loading communities...</p>}
+        {error && <p role="alert">{error}</p>}
+        {!loading && !error && !filtered.length && (
           <p className="rounded-xl border border-border p-4 text-center text-muted">
             No communities match this filter.
           </p>

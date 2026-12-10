@@ -12,6 +12,7 @@ import {
   deleteDraft,
 } from '../../services/draftsApi'
 import { usePosts } from './usePosts'
+import { useCommunityApi, useCommunityRequest } from '../communities/useCommunities'
 
 const inputClass = 'w-full rounded-lg border border-border bg-page px-3 py-2 text-text focus:outline-2 focus:outline-link'
 const secondaryClass = 'inline-flex min-h-10 items-center rounded-lg border border-border px-4 text-sm font-semibold hover:bg-surface-hover'
@@ -75,7 +76,8 @@ function PostEditor({ post, draft, user, communities, selectedCommunity }) {
         editPost(user, post.id, fields)
         navigate(cancelUrl)
       } else {
-        const published = publishPost(user, fields)
+        const selected = communities.find(({ name }) => fields.community === `r/${name}`)
+        const published = publishPost(user, fields, selected)
 
         if (draft) {
           try {
@@ -220,7 +222,9 @@ export default function PostEditorPage() {
   const [params] = useSearchParams()
   const draftId = params.get('draft')
 
-  const { posts, communities, user } = usePosts()
+  const { posts, communities: localCommunities, user } = usePosts()
+  const { data, loading: communitiesLoading, error: communitiesError } = useCommunityRequest('/communities', user?.id)
+  const communities = useCommunityApi ? data ?? [] : localCommunities
 
   const [draft, setDraft] = useState(null)
   const [draftLoading, setDraftLoading] = useState(Boolean(draftId))
@@ -278,6 +282,8 @@ export default function PostEditorPage() {
     )
   }
 
+  if (!postId && communitiesLoading) return <p>Loading communitiesâ€¦</p>
+  if (!postId && communitiesError) return <p role="alert">{communitiesError}</p>
   if (draftLoading) return <p>Loading draft...</p>
   if (draftError) return <p role="alert">{draftError}</p>
 

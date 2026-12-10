@@ -162,9 +162,10 @@ function findOwnedPost(data, postId, authorId) {
   return post
 }
 
-export function publishPost(user, fields) {
+export function publishPost(user, fields, selectedCommunity) {
   return updatePostData(user, (data, account, authorId) => {
-    const error = validatePost(fields, data.communities)
+    const communities = selectedCommunity ? [...data.communities, selectedCommunity] : data.communities
+    const error = validatePost(fields, communities)
     if (error) throw new Error(error)
 
     const post = {
@@ -177,6 +178,12 @@ export function publishPost(user, fields) {
       commentsCount: 0,
     }
 
+    if (selectedCommunity && !data.communities.some(({ name }) => name === selectedCommunity.name)) {
+      data.communities = [...data.communities, {
+        ...selectedCommunity,
+        moderatorId: selectedCommunity.isModerator ? authorId : null,
+      }]
+    }
     data.posts = [post, ...data.posts]
     return post
   })

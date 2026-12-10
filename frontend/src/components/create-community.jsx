@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../features/auth/AuthContext";
 import { communityPath, createCommunity } from "../services/postStore";
+import api from '../shared/api';
+import { refreshCommunities, useCommunityApi } from '../features/communities/useCommunities';
 import "../styles/create_community.css";
 
 function CreateCommunityPopup({ onClose, onCreate }) {
@@ -9,6 +11,7 @@ function CreateCommunityPopup({ onClose, onCreate }) {
   const navigate = useNavigate();
   const close = onClose || (() => navigate("/communities"));
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const AVATAR_MAX_WIDTH = 200;
   const AVATAR_MAX_HEIGHT = 200;
   const BANNER_MAX_WIDTH = 1200;
@@ -39,6 +42,12 @@ function CreateCommunityPopup({ onClose, onCreate }) {
   const handleFileChange = (e, setter, type) => {
     const file = e.target.files[0];
     if (!file) return;
+    if (!file.type.startsWith('image/') || file.size > 1024 * 1024) {
+      setError('Choose an image up to 1 MB.');
+      e.target.value = '';
+      return;
+    }
+    setError('');
 
     const img = new Image();
     const reader = new FileReader();
@@ -65,10 +74,15 @@ function CreateCommunityPopup({ onClose, onCreate }) {
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = () => {
-    setError("");
+  const handleSubmit = async () => {
+    setError('');
+    setSaving(true);
     try {
-      const newCommunity = createCommunity(user, { name, description, avatar, banner, topics: selectedTopics });
+      const fields = { name, description, avatar, banner, topics: selectedTopics };
+      const newCommunity = useCommunityApi
+        ? (await api.post('/communities', fields)).data
+        : createCommunity(user, fields);
+      refreshCommunities();
       window.dispatchEvent(new Event("customCommunityUpdated"));
       if (onCreate && onClose) {
         onCreate(newCommunity);
@@ -77,7 +91,9 @@ function CreateCommunityPopup({ onClose, onCreate }) {
         navigate(communityPath(newCommunity.name), { replace: true });
       }
     } catch (err) {
-      setError(err.message);
+      setError(err.response?.data?.message || err.message);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -202,7 +218,7 @@ function CreateCommunityPopup({ onClose, onCreate }) {
               <button className="btn-secondary" onClick={() => setStep(2)}>
                 Back
               </button>
-              <button className="btn-primary" onClick={handleSubmit}>
+              <button className="btn-primary" onClick={handleSubmit} disabled={saving}>
                 Create Community
               </button>
             </div>
