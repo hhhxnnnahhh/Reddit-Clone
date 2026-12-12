@@ -1,9 +1,11 @@
 
 import { MessageCircle } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import PostActions from './PostActions'
 import { useLoginPrompt } from '../auth/LoginPromptContext'
 import { communityPath, setPostVote } from '../../services/postStore'
+import { postApiError, voteOnLivePost } from '../../services/postApi'
 
 // Upvote icon
 const UpIcon = () => (
@@ -24,12 +26,15 @@ export default function PostCard({
   user,
   account,
   allowModeration,
+  onChange,
 }) {
+  const [voting, setVoting] = useState(false)
+  const [voteError, setVoteError] = useState('')
   const postUrl = `/post/${post.id}`
   const userVote = post.userVote ?? 0
   const requireLogin = useLoginPrompt()
 
-  function handleVote(value) {
+  async function handleVote(value) {
     if (!user) {
       requireLogin?.('Log in or sign up to vote.')
       return
@@ -37,28 +42,37 @@ export default function PostCard({
 
     const newVote = userVote === value ? 0 : value
 
+    setVoting(true)
+    setVoteError('')
     try {
-      setPostVote(user, post.id, newVote)
+      if (post.fromApi) {
+        await voteOnLivePost(post.id, newVote)
+        onChange?.()
+      } else {
+        setPostVote(user, post.id, newVote)
+      }
     } catch (error) {
-      console.error('Vote failed:', error.message)
+      setVoteError(postApiError(error))
+    } finally {
+      setVoting(false)
     }
   }
 
   return (
     <article className="min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-        <Link
+        {post.community && <Link
           to={communityPath(post.community.slice(2))}
           className="rounded-md bg-surface-hover px-2 py-1 font-semibold text-text hover:underline"
         >
           {post.community}
-        </Link>
+        </Link>}
 
         {post.authorName && <span>u/{post.authorName}</span>}
 
-        <time dateTime={post.createdAt}>
+        {post.createdAt && <time dateTime={post.createdAt}>
           {new Date(post.createdAt).toLocaleDateString()}
-        </time>
+        </time>}
 
         {post.edited && <span>Edited</span>}
       </div>
@@ -81,7 +95,7 @@ export default function PostCard({
           <button
             type="button"
             onClick={() => handleVote(1)}
-            disabled={!user && !requireLogin}
+            disabled={voting || (!user && !requireLogin)}
             title="Upvote"
             aria-label="Upvote"
             aria-pressed={userVote === 1}
@@ -94,13 +108,13 @@ export default function PostCard({
           </button>
 
           <span className="min-w-[18px] text-center text-sm font-semibold text-text">
-            {post.upvotes}
+            {post.upvotes - (post.downvotes ?? 0)}
           </span>
 
           <button
             type="button"
             onClick={() => handleVote(-1)}
-            disabled={!user && !requireLogin}
+            disabled={voting || (!user && !requireLogin)}
             title="Downvote"
             aria-label="Downvote"
             aria-pressed={userVote === -1}
@@ -133,8 +147,10 @@ export default function PostCard({
           user={user}
           account={account}
           allowModeration={allowModeration}
+          onChange={onChange}
         />
       </div>
+      {voteError && <p role="alert" className="mt-2 text-sm text-muted">{voteError}</p>}
     </article>
   )
 }

@@ -38,6 +38,8 @@ const authRoutes = require('./routes/auth');
 const meRoutes = require('./routes/me');
 const communityPostsRoutes = require('./routes/communityPosts');
 const postRoutes = require('./routes/posts');
+const commentRoutes = require('./routes/commentRoutes');
+const summaryRoutes = require('./routes/summaryRoutes');
 
 // Temporarily disabled: ES Module routes
 // const communitiesRoutes = require('./src/routes/communities');
@@ -52,6 +54,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/me', meRoutes);
 app.use('/api/communities', communityPostsRoutes);
 app.use('/api/posts', postRoutes);
+app.use('/api/comments', commentRoutes);
+app.use('/api/posts', summaryRoutes);
 
 // Temporarily disabled until ES Module compatibility is resolved
 // app.use('/api/communities', communitiesRoutes);

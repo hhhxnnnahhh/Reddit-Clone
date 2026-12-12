@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import PostList from './PostList'
-import { usePosts } from './usePosts'
+import { usePostListQuery, usePosts } from './usePosts'
+import { usePostApi } from './usePostApi'
+import { livePost, livePostsEnabled } from '../../services/postApi'
 
 const lists = {
   home: { title: 'Home feed', empty: 'There are no visible posts in your feed.' },
@@ -13,8 +15,13 @@ const lists = {
 
 export default function PostFeedPage({ list = 'home' }) {
   const { posts, communities, account, user } = usePosts()
+  const useLivePosts = livePostsEnabled && list !== 'news'
+  const defaultSort = list === 'popular' ? 'top' : 'new'
+  const { page, sort } = usePostListQuery(defaultSort)
+  const apiList = list === 'saved' || list === 'hidden' ? list : 'feed'
+  const remote = usePostApi(useLivePosts ? `/posts?list=${apiList}&sort=${sort}&page=${page}&limit=5` : null)
   const newsCommunities = new Set(communities.filter(({ topics }) => topics.includes('News')).map(({ name }) => `r/${name}`))
-  const visiblePosts = posts.filter((post) => {
+  const visiblePosts = useLivePosts ? (remote.data?.posts ?? []).map(livePost) : posts.filter((post) => {
     if (list === 'saved' || list === 'hidden') return account[list].includes(post.id)
     if (account.hidden.includes(post.id)) return false
     return list !== 'news' || newsCommunities.has(post.community)
@@ -30,7 +37,7 @@ export default function PostFeedPage({ list = 'home' }) {
           </Link>
         )}
       </div>
-      <PostList posts={visiblePosts} account={account} user={user} empty={lists[list].empty} defaultSort={list === 'popular' ? 'top' : 'new'} />
+      <PostList posts={visiblePosts} account={account} user={user} empty={lists[list].empty} defaultSort={defaultSort} remote={useLivePosts ? { ...remote, pagination: remote.data?.pagination } : null} />
     </section>
   )
 }

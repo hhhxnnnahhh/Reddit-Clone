@@ -1,9 +1,5 @@
-
 import { useState } from 'react'
-
-// Temporary mock service for frontend testing
-import { summarizePost } from '../../services/mockPostService'
-// import { summarizePost } from '../../services/postService'
+import { summarizePost } from '../../services/postService'
 
 export default function AISummary({ postId }) {
   const [expanded, setExpanded] = useState(false)
