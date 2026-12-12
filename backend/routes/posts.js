@@ -2,26 +2,31 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { Post } = require('../models/Post');
 const { Vote } = require('../models/Vote');
-const { requireAuth } = require('../middleware/requireAuth');
+const { requireAuth, optionalAuth } = require('../middleware/requireAuth');
 const feedRoutes = require('./postFeed');
 
 const router = express.Router();
 
 router.use(feedRoutes);
 
-router.get('/:postId', async (req, res) => {
+router.get('/:postId', optionalAuth, async (req, res) => {
   const { postId } = req.params;
   if (!mongoose.isObjectIdOrHexString(postId)) {
     return res.status(404).json({ message: 'Post not found.' });
   }
   const post = await Post.findOne({ _id: postId, isRemoved: { $ne: true } })
-    .select('title content communityName authorId createdAt')
+    .select('title content communityName authorId createdAt upvotes downvotes')
     .populate('authorId', 'username')
     .lean();
   if (!post) return res.status(404).json({ message: 'Post not found.' });
-  res.json(post);
+  const userVote = req.user
+    ? await Vote.findOne({ userId: req.user._id, postId: post._id }).lean()
+    : null;
+  res.json({
+    ...post,
+    userVote: userVote?.value ?? 0,
+  });
 });
-
 // POST /api/posts/:postId/vote  (body: { value: 1 | -1 | 0 })
 router.post('/:postId/vote', requireAuth, async (req, res, next) => {
   try {
