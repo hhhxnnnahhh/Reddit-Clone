@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Ban,
@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { useLoginPrompt } from '../auth/LoginPromptContext'
+import { PostPreferenceContext } from './PostPreferenceContext'
 import api from '../../shared/api'
 import { deletePost, postAccountId, toggleHiddenPost, toggleSavedPost } from '../../services/postStore'
 import {
@@ -47,6 +48,7 @@ export default function PostActions({ post, user, account, onDelete, allowModera
   const [reportDetails, setReportDetails] = useState('')
 
   const requireLogin = useLoginPrompt()
+  const showPreferenceNotice = useContext(PostPreferenceContext)
   const saved = post.fromApi ? post.saved : account.saved.includes(post.id)
   const hidden = post.fromApi ? post.hidden : account.hidden.includes(post.id)
   const ownPost = Boolean(user && post.authorId === (post.fromApi ? user.id : postAccountId(user)))
@@ -137,7 +139,14 @@ export default function PostActions({ post, user, account, onDelete, allowModera
   }
 
   function changePreference(kind, value, toggleLocal) {
-    run(() => post.fromApi ? setLivePreference(post.id, kind, value) : toggleLocal(user, post.id))
+    const messages = {
+      saved: value ? 'Post saved' : 'Post unsaved',
+      hidden: value ? 'Post hidden' : 'Post unhidden',
+    }
+    run(() => post.fromApi ? setLivePreference(post.id, kind, value) : toggleLocal(user, post.id), () => {
+      showPreferenceNotice?.({ message: messages[kind], postId: post.id, title: post.title, userId: user.id })
+      onChange?.()
+    })
   }
 
   if (!user) {
