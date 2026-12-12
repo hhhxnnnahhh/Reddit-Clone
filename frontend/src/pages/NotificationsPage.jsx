@@ -1,17 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUp, MessageSquare, AtSign, UserPlus, Bell } from 'lucide-react'
-import { usePosts } from '../features/posts/usePosts'
-import { getDemoNotifications, readNotifications } from '../services/demoFeatures'
+import { ArrowUp, MessageSquare, Reply, Bell } from 'lucide-react'
+import { useNotifications } from '../features/notifications/useNotifications'
 
-const TABS = ['All', 'Upvotes', 'Comments', 'Mentions', 'Messages']
+const TABS = ['All', 'Upvotes', 'Comments']
 
 function notifIcon(type) {
   if (type === 'upvote') return <ArrowUp size={16} className="text-primary" />
-  if (type === 'comment') return <MessageSquare size={16} className="text-blue-500" />
-  if (type === 'message') return <MessageSquare size={16} className="text-link" />
-  if (type === 'mention') return <AtSign size={16} className="text-purple-500" />
-  if (type === 'follow') return <UserPlus size={16} className="text-green-500" />
+  if (type === 'comment') return <MessageSquare size={16} className="text-link" />
+  if (type === 'reply') return <Reply size={16} className="text-link" />
   return <Bell size={16} className="text-muted" />
 }
 
@@ -34,7 +31,7 @@ function NotificationRow({ notif, onRead }) {
         <div className="mt-1 flex items-center gap-2 text-xs text-muted">
           {notif.community && <span>{notif.community}</span>}
           {notif.community && <span>·</span>}
-          <span>{notif.time}</span>
+          <span>{new Date(notif.createdAt).toLocaleString()}</span>
         </div>
       </div>
       {!notif.read && (
@@ -46,25 +43,11 @@ function NotificationRow({ notif, onRead }) {
 
 function NotificationsPage() {
   const [activeTab, setActiveTab] = useState('All')
-  const [error, setError] = useState('')
-  const { user, account } = usePosts()
-  const notifications = getDemoNotifications(account, user)
-
-  function markRead(id) {
-    setError('')
-    try {
-      readNotifications(user, id)
-    } catch (err) {
-      setError(err.message)
-    }
-  }
+  const { notifications, error, markRead } = useNotifications()
 
   const filtered = notifications.filter((n) => {
-    if (activeTab === 'All') return true
     if (activeTab === 'Upvotes') return n.type === 'upvote'
-    if (activeTab === 'Comments') return n.type === 'comment'
-    if (activeTab === 'Mentions') return n.type === 'mention'
-    if (activeTab === 'Messages') return n.type === 'message'
+    if (activeTab === 'Comments') return n.type === 'comment' || n.type === 'reply'
     return true
   })
 

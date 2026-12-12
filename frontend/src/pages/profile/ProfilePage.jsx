@@ -13,7 +13,7 @@ import {
   postAccountId,
 } from '../../services/postStore';
 
-import { calculateKarma } from '../../shared/karma';
+import { useKarma } from '../../shared/karma';
 import TrophyCase from '../../features/trophies/TrophyCase';
 
 import './ProfilePage.css';
@@ -30,6 +30,8 @@ function ProfilePage() {
   } = usePosts();
 
   const [activeTab, setActiveTab] = useState('Overview');
+  // My karma, counted by the backend from the database
+  const myKarma = useKarma();
   const ownProfile = signedInUser?.username.toLowerCase() === username.toLowerCase();
   const upvotedRequest = usePostApi(
     ownProfile && activeTab === 'Upvoted' ? '/me/upvoted' : null
@@ -53,9 +55,9 @@ function ProfilePage() {
   // Check whether the profile belongs to the logged-in user
   const isOwnProfile = user.id === postAccountId(signedInUser);
 
-  // Calculate karma for the logged-in user's profile
+  // Use the database karma on my own profile
   const karma = isOwnProfile
-    ? calculateKarma(posts, comments, user.id)
+    ? myKarma
     : {
         postKarma: 0,
         commentKarma: 0,

@@ -1,21 +1,63 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../features/auth/AuthContext";
-import { communityPath, createCommunity } from "../services/postStore";
+import { communityPath } from "../services/postStore";
 import api from '../shared/api';
-import { refreshCommunities, useCommunityApi } from '../features/communities/useCommunities';
+import { refreshCommunities } from '../features/communities/useCommunities';
 import "../styles/create_community.css";
 
+const imageOptions = {
+  avatar: {
+    label: 'Avatar',
+    width: 200,
+    height: 200,
+    presets: [
+      ['Classic', '/avatars/avatar_default_0.svg'],
+      ['Forest', '/avatars/avatar_default_2.svg'],
+      ['Playful', '/avatars/avatar_fun_2.svg'],
+    ],
+  },
+  banner: {
+    label: 'Banner',
+    width: 1200,
+    height: 300,
+    presets: [
+      ['Dusk', '/community-banners/dusk.png'],
+      ['Coast', '/community-banners/coast.png'],
+      ['Sunrise', '/community-banners/sunrise.png'],
+    ],
+  },
+};
+
+function ImageChoices({ type, value, onSelect, onUpload, disabled }) {
+  const { label, presets } = imageOptions[type];
+
+  return (
+    <fieldset className="community-image-choices" disabled={disabled}>
+      <legend>{label} (optional)</legend>
+      <div className="community-image-presets">
+        <button type="button" aria-pressed={!value} onClick={() => onSelect(null)}>
+          No {type}
+        </button>
+        {presets.map(([name, src]) => (
+          <button key={src} type="button" aria-pressed={value === src} onClick={() => onSelect(src)}>
+            <img src={src} alt="" className={type} />
+            <span>{name}</span>
+          </button>
+        ))}
+      </div>
+      <label htmlFor={`community-${type}`}>Upload {label.toLowerCase()}</label>
+      <input id={`community-${type}`} type="file" accept="image/*" onChange={onUpload} />
+      {value && <img src={value} alt={`${label} preview`} className="preview-img" />}
+    </fieldset>
+  );
+}
+
 function CreateCommunityPopup({ onClose, onCreate }) {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const close = onClose || (() => navigate("/communities"));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const AVATAR_MAX_WIDTH = 200;
-  const AVATAR_MAX_HEIGHT = 200;
-  const BANNER_MAX_WIDTH = 1200;
-  const BANNER_MAX_HEIGHT = 300;
+  const [readingImage, setReadingImage] = useState(false);
 
   const [step, setStep] = useState(1);
   const allTopics = [
@@ -39,39 +81,39 @@ function CreateCommunityPopup({ onClose, onCreate }) {
     }
   };
 
-  const handleFileChange = (e, setter, type) => {
-    const file = e.target.files[0];
+  const handleFileChange = async (event, setter, type) => {
+    const input = event.currentTarget;
+    const file = input.files[0];
     if (!file) return;
+    input.value = '';
     if (!file.type.startsWith('image/') || file.size > 1024 * 1024) {
       setError('Choose an image up to 1 MB.');
-      e.target.value = '';
       return;
     }
+
     setError('');
-
-    const img = new Image();
-    const reader = new FileReader();
-
-    reader.onload = (event) => {
-      img.src = event.target.result;
-      img.onload = () => {
-        if (type === "avatar") {
-          if (img.width > AVATAR_MAX_WIDTH || img.height > AVATAR_MAX_HEIGHT) {
-            alert("Avatar too large! Please choose one up to 200x200px.");
-            e.target.value = "";
-            return;
-          }
-        } else if (type === "banner") {
-          if (img.width > BANNER_MAX_WIDTH || img.height > BANNER_MAX_HEIGHT) {
-            alert("Banner too large! Please choose one up to 1200x300px.");
-            e.target.value = "";
-            return;
-          }
-        }
-        setter(event.target.result);
-      };
-    };
-    reader.readAsDataURL(file);
+    setReadingImage(true);
+    const { label, width, height } = imageOptions[type];
+    try {
+      const source = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      if (image.naturalWidth > width || image.naturalHeight > height) {
+        setError(label + ' must be ' + width + ' x ' + height + ' pixels or smaller.');
+        return;
+      }
+      setter(source);
+    } catch {
+      setError('Could not read this image. Choose another file.');
+    } finally {
+      setReadingImage(false);
+    }
   };
 
   const handleSubmit = async () => {
@@ -79,9 +121,7 @@ function CreateCommunityPopup({ onClose, onCreate }) {
     setSaving(true);
     try {
       const fields = { name, description, avatar, banner, topics: selectedTopics };
-      const newCommunity = useCommunityApi
-        ? (await api.post('/communities', fields)).data
-        : createCommunity(user, fields);
+      const { data: newCommunity } = await api.post('/communities', fields);
       refreshCommunities();
       window.dispatchEvent(new Event("customCommunityUpdated"));
       if (onCreate && onClose) {
@@ -104,6 +144,10 @@ function CreateCommunityPopup({ onClose, onCreate }) {
   return (
     <div className="popup-overlay">
       <div className="popup" role="dialog" aria-modal="true" aria-label="Create community">
+        <button type="button" className="community-popup-close" aria-label="Close create community"
+          onClick={close} disabled={saving}>
+          <span aria-hidden="true">&times;</span>
+        </button>
         {step === 1 && (
           <>
             <h2 className="topic-step-title">Add Topics</h2>
@@ -193,36 +237,23 @@ function CreateCommunityPopup({ onClose, onCreate }) {
         {step === 3 && (
           <>
             <h2>Style your community (Optional)</h2>
-            <p>Add a banner and icon to make it unique, or create right away.</p>
+            <p>Choose an image, upload your own, or leave either blank.</p>
 
             <div className="style-form">
-              <div className="form-group">
-                <label className="form-label">Upload Avatar (Optional)</label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleFileChange(e, setAvatar, "avatar")}
-                />
-                {avatar && <img src={avatar} alt="Avatar preview" className="preview-img" />}
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Upload Banner (Optional)</label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleFileChange(e, setBanner, "banner")} 
-                />
-                {banner && <img src={banner} alt="Banner preview" className="preview-img" />}
-              </div>
+              <ImageChoices type="avatar" value={avatar} disabled={readingImage || saving}
+                onSelect={(value) => { setAvatar(value); setError(''); }}
+                onUpload={(event) => handleFileChange(event, setAvatar, 'avatar')} />
+              <ImageChoices type="banner" value={banner} disabled={readingImage || saving}
+                onSelect={(value) => { setBanner(value); setError(''); }}
+                onUpload={(event) => handleFileChange(event, setBanner, 'banner')} />
             </div>
 
             <div className="popup-buttons">
-              <button className="btn-secondary" onClick={() => setStep(2)}>
+              <button className="btn-secondary" onClick={() => setStep(2)} disabled={saving || readingImage}>
                 Back
               </button>
-              <button className="btn-primary" onClick={handleSubmit} disabled={saving}>
-                Create Community
+              <button className="btn-primary" onClick={handleSubmit} disabled={saving || readingImage}>
+                {saving ? "Creating..." : "Create Community"}
               </button>
             </div>
           </>

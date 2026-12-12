@@ -14,6 +14,8 @@ export function AuthProvider({ children }) {
     return getSavedUser()
   })
 
+  // When the site opens, ask the database for the latest user data.
+  // If the token is missing or invalid, clear the session.
   useEffect(() => {
     const token = localStorage.getItem('token')
     if (!token || !token.includes('.')) return

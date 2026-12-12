@@ -5,8 +5,8 @@ import {
   createComment,
   editComment,
   deleteComment,
-} from '../../services/mockCommentService'
-import { setCommentVote } from '../../services/postStore'
+  voteOnComment,
+} from '../../services/commentService'
 import { useLoginPrompt } from '../auth/LoginPromptContext'
 import CommentForm from './CommentForm'
 
@@ -44,6 +44,7 @@ export default function CommentThread({
   isModerator,
   allComments,
   postId,
+  onCommentsChanged,
 }) {
   const [showReplyForm, setShowReplyForm] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
@@ -51,10 +52,12 @@ export default function CommentThread({
   const [error, setError] = useState('')
   const requireLogin = useLoginPrompt()
 
-  const isOwner =
-    currentUser && `me-${currentUser.id}` === comment.author?._id
+  const currentUserId = currentUser?._id || currentUser?.id
+  const commentAuthorId = comment.authorId?._id || comment.authorId
 
-  const canDelete = isOwner || isModerator
+  const isOwner =
+    currentUserId && commentAuthorId?.toString() === currentUserId.toString()
+  const canDelete = isOwner
   const canEdit = isOwner
 
   const children = allComments.filter(
@@ -64,7 +67,7 @@ export default function CommentThread({
   const userVote = comment.userVote ?? 0
   const score = comment.score ?? 0
 
-  function handleVote(value) {
+  async function handleVote(value) {
     if (!currentUser) {
       requireLogin?.('Log in or sign up to vote.')
       return
@@ -73,7 +76,9 @@ export default function CommentThread({
     const newVote = userVote === value ? 0 : value
 
     try {
-      setCommentVote(currentUser, postId, comment._id, newVote)
+      await voteOnComment(comment._id, newVote)
+      await onCommentsChanged?.()
+      setError('')
     } catch (error) {
       setError(error.message)
     }
@@ -84,6 +89,7 @@ export default function CommentThread({
       await createComment(postId, content, comment._id)
       setShowReplyForm(false)
       setError('')
+      await onCommentsChanged?.()
     } catch (error) {
       setError(error.message)
     }
@@ -91,9 +97,10 @@ export default function CommentThread({
 
   async function handleEdit(content) {
     try {
-      await editComment(postId, comment._id, content)
+      await editComment(comment._id, content)
       setIsEditing(false)
       setError('')
+      await onCommentsChanged?.()
     } catch (error) {
       setError(error.message)
     }
@@ -103,7 +110,9 @@ export default function CommentThread({
     if (!window.confirm('Delete this comment?')) return
 
     try {
-      await deleteComment(postId, comment._id)
+      await deleteComment(comment._id)
+      setError('')
+      await onCommentsChanged?.()
     } catch (error) {
       setError(error.message)
     }
@@ -127,6 +136,7 @@ export default function CommentThread({
                 isModerator={isModerator}
                 allComments={allComments}
                 postId={postId}
+                onCommentsChanged={onCommentsChanged}
               />
             ))}
           </div>
@@ -135,7 +145,7 @@ export default function CommentThread({
     )
   }
 
-  const initials = (comment.author?.username?.[0] || '?').toUpperCase()
+  const initials = (comment.authorId?.username?.[0] || '?').toUpperCase()
 
   return (
     <div className="flex flex-col gap-[7px] text-text">
@@ -146,7 +156,7 @@ export default function CommentThread({
         </div>
 
         <span className="text-[13px] font-semibold text-text">
-          u/{comment.author?.username || '[deleted]'}
+          u/{comment.authorId?.username || '[deleted]'}
         </span>
 
         {isModerator && isOwner && (
@@ -158,10 +168,6 @@ export default function CommentThread({
         <span className="text-xs text-muted">
           • {timeAgo(comment.createdAt)}
         </span>
-
-        {comment.edited && (
-          <span className="text-xs text-muted">(edited)</span>
-        )}
       </div>
 
       {/* Comment body or edit form */}
@@ -186,11 +192,10 @@ export default function CommentThread({
           <div className="inline-flex h-[30px] items-center gap-[3px] rounded-full bg-surface-hover px-[5px]">
             <button
               type="button"
-              className={`flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-border ${
-                userVote === 1
-                  ? 'text-upvote'
-                  : 'text-muted hover:text-upvote'
-              } disabled:cursor-not-allowed disabled:opacity-50`}
+              className={`flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-border ${userVote === 1
+                ? 'text-upvote'
+                : 'text-muted hover:text-upvote'
+                } disabled:cursor-not-allowed disabled:opacity-50`}
               onClick={() => handleVote(1)}
               disabled={!currentUser && !requireLogin}
               aria-label="Upvote comment"
@@ -206,11 +211,10 @@ export default function CommentThread({
 
             <button
               type="button"
-              className={`flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-border ${
-                userVote === -1
-                  ? 'text-downvote'
-                  : 'text-muted hover:text-downvote'
-              } disabled:cursor-not-allowed disabled:opacity-50`}
+              className={`flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-border ${userVote === -1
+                ? 'text-downvote'
+                : 'text-muted hover:text-downvote'
+                } disabled:cursor-not-allowed disabled:opacity-50`}
               onClick={() => handleVote(-1)}
               disabled={!currentUser && !requireLogin}
               aria-label="Downvote comment"
@@ -282,7 +286,7 @@ export default function CommentThread({
         <CommentForm
           onSubmit={handleReply}
           onCancel={() => setShowReplyForm(false)}
-          placeholder={`Reply to u/${comment.author?.username}…`}
+          placeholder={`Reply to u/${comment.authorId?.username}…`}
           submitLabel="Reply"
         />
       )}
@@ -298,6 +302,7 @@ export default function CommentThread({
               isModerator={isModerator}
               allComments={allComments}
               postId={postId}
+              onCommentsChanged={onCommentsChanged}
             />
           ))}
         </div>

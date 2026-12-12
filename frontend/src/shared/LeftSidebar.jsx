@@ -22,9 +22,7 @@ import {
   Mic,
   Rocket,
   Accessibility,
-  List,
 } from 'lucide-react'
-import { usePosts } from '../features/posts/usePosts'
 
 const mainLinks = [
   { to: '/', label: 'Home', icon: House },
@@ -109,7 +107,6 @@ function ResourceRow({ item }) {
 }
 
 function LeftSidebar({ open, onToggle }) {
-  const { account } = usePosts()
   const [recentCommunities, setRecentCommunities] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('recentCommunities')) || []
@@ -172,12 +169,6 @@ function LeftSidebar({ open, onToggle }) {
               <Plus size={20} />
               Browse Custom Feeds
             </NavLink>
-            {account.customFeeds.map(({ id, name }) => (
-              <NavLink key={id} to={`/feeds?feed=${id}`} className={rowClass}>
-                <List size={20} />
-                {name}
-              </NavLink>
-            ))}
           </Section>
 
           <Section title="Recent">

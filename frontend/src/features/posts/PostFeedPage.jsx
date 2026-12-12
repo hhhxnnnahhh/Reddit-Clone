@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import PostList from './PostList'
-import { usePostListQuery, usePosts } from './usePosts'
+import { usePostListQuery } from './usePosts'
 import { usePostApi } from './usePostApi'
-import { livePost, livePostsEnabled } from '../../services/postApi'
+import { livePost, postFlairs } from '../../services/postApi'
+import { useAuth } from '../auth/AuthContext'
 
 const lists = {
   home: { title: 'Home feed', empty: 'There are no visible posts in your feed.' },
@@ -14,18 +15,16 @@ const lists = {
 }
 
 export default function PostFeedPage({ list = 'home' }) {
-  const { posts, communities, account, user } = usePosts()
-  const useLivePosts = livePostsEnabled && list !== 'news'
+  const { user } = useAuth()
   const defaultSort = list === 'popular' ? 'top' : 'new'
-  const { page, sort } = usePostListQuery(defaultSort)
+  const { page, sort, period, flair } = usePostListQuery(defaultSort, true)
   const apiList = list === 'saved' || list === 'hidden' ? list : 'feed'
-  const remote = usePostApi(useLivePosts ? `/posts?list=${apiList}&sort=${sort}&page=${page}&limit=5` : null)
-  const newsCommunities = new Set(communities.filter(({ topics }) => topics.includes('News')).map(({ name }) => `r/${name}`))
-  const visiblePosts = useLivePosts ? (remote.data?.posts ?? []).map(livePost) : posts.filter((post) => {
-    if (list === 'saved' || list === 'hidden') return account[list].includes(post.id)
-    if (account.hidden.includes(post.id)) return false
-    return list !== 'news' || newsCommunities.has(post.community)
-  })
+  const query = new URLSearchParams({ list: apiList, sort, page, limit: 5 })
+  if (sort === 'top') query.set('period', period)
+  if (postFlairs.includes(flair)) query.set('flair', flair)
+  if (list === 'news') query.set('topic', 'News')
+  const remote = usePostApi(`/posts?${query}`)
+  const visiblePosts = (remote.data?.posts ?? []).map(livePost)
 
   return (
     <section>
@@ -37,7 +36,7 @@ export default function PostFeedPage({ list = 'home' }) {
           </Link>
         )}
       </div>
-      <PostList posts={visiblePosts} account={account} user={user} empty={lists[list].empty} defaultSort={defaultSort} remote={useLivePosts ? { ...remote, pagination: remote.data?.pagination } : null} />
+      <PostList posts={visiblePosts} user={user} empty={lists[list].empty} defaultSort={defaultSort} enhanced remote={{ ...remote, pagination: remote.data?.pagination }} />
     </section>
   )
 }

@@ -1,26 +1,22 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../../shared/api'
-import { refreshCommunities, useCommunityApi } from './useCommunities'
-import { communityPath, toggleCommunityMembership } from '../../services/postStore'
+import { refreshCommunities } from './useCommunities'
+import { communityPath } from '../../services/postStore'
 
 const buttonClass = 'inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-sm font-semibold hover:bg-surface-hover'
 
-export function CommunityMembership({ community, user, account }) {
+export function CommunityMembership({ community, user }) {
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
-  const joined = useCommunityApi ? community.joined : account.joined.includes(community.id)
+  const joined = community.joined
 
   async function toggle() {
     setError('')
     try {
-      if (useCommunityApi) {
-        setPending(true)
-        await api.post(joined ? '/memberships/unjoin' : '/memberships/join', { communityId: community.id })
-        refreshCommunities()
-      } else {
-        toggleCommunityMembership(user, community.id)
-      }
+      setPending(true)
+      await api.post(joined ? '/memberships/unjoin' : '/memberships/join', { communityId: community.id })
+      refreshCommunities()
     } catch (err) {
       setError(err.response?.data?.message || err.message)
     } finally {
@@ -40,7 +36,7 @@ export function CommunityMembership({ community, user, account }) {
   )
 }
 
-export default function CommunityCard({ community, account, user }) {
+export default function CommunityCard({ community, user }) {
   return (
     <article className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border bg-surface p-4">
       <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -53,7 +49,7 @@ export default function CommunityCard({ community, account, user }) {
           <p className="mt-1 text-xs text-muted">{community.members.toLocaleString()} members</p>
         </div>
       </div>
-      <CommunityMembership community={community} account={account} user={user} />
+      <CommunityMembership community={community} user={user} />
     </article>
   )
 }

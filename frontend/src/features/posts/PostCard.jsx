@@ -3,6 +3,7 @@ import { MessageCircle } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import PostActions from './PostActions'
+import PostExtras from './PostExtras'
 import { useLoginPrompt } from '../auth/LoginPromptContext'
 import { communityPath, setPostVote } from '../../services/postStore'
 import { postApiError, voteOnLivePost } from '../../services/postApi'
@@ -28,6 +29,8 @@ export default function PostCard({
   allowModeration,
   postFlairs = [],
   onChange,
+  compact = false,
+  onFlair,
 }) {
   const [voting, setVoting] = useState(false)
   const [voteError, setVoteError] = useState('')
@@ -60,7 +63,7 @@ export default function PostCard({
   }
 
   return (
-    <article className="min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-5">
+    <article className={`min-w-0 rounded-xl border border-border bg-surface ${compact ? 'px-4 py-2' : 'p-4 sm:p-5'}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
         {post.community && <Link
           to={communityPath(post.community.slice(2))}
@@ -92,7 +95,9 @@ export default function PostCard({
         {post.isLocked && <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-600">Locked</span>}
         {post.isNsfw && <span className="rounded bg-red-500/15 px-1.5 py-0.5 font-semibold text-red-500">NSFW</span>}
         {post.isSpoiler && <span className="rounded bg-surface-hover px-1.5 py-0.5 font-semibold">Spoiler</span>}
-        {post.flair && <span className="rounded bg-primary/15 px-1.5 py-0.5 font-semibold text-primary">{post.flair}</span>}
+        {post.flair && (onFlair
+          ? <button type="button" onClick={() => onFlair(post.flair)} className="rounded bg-primary/15 px-1.5 py-0.5 font-semibold text-primary hover:underline">{post.flair}</button>
+          : <span className="rounded bg-primary/15 px-1.5 py-0.5 font-semibold text-primary">{post.flair}</span>)}
       </div>
 
       <h2 className="mt-3 text-lg font-semibold wrap-break-word">
@@ -101,11 +106,12 @@ export default function PostCard({
         </Link>
       </h2>
 
-      {post.content && (
+      {!compact && post.content && (
         <p className="mt-1 line-clamp-3 text-sm leading-6 wrap-break-word text-muted">
           {post.content}
         </p>
       )}
+      <PostExtras post={post} compact={compact} />
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {/* Voting */}

@@ -1,6 +1,6 @@
 import api from '../shared/api'
 
-export const livePostsEnabled = import.meta.env.VITE_USE_MOCKS === 'false'
+export const postFlairs = ['Discussion', 'Question', 'Showcase', 'Help', 'News']
 
 export function livePost(post) {
   return { ...post, fromApi: true }
@@ -16,8 +16,16 @@ export async function publishLivePost(fields) {
   return data.post
 }
 
-export function editLivePost(id, { title, content }) {
-  return api.patch(`/posts/${id}`, { title, content })
+export function editLivePost(id, fields) {
+  return api.patch(`/posts/${id}`, fields)
+}
+
+export function postImageUrl(id) {
+  return `${api.defaults.baseURL.replace(/\/$/, '')}/posts/${encodeURIComponent(id)}/image`
+}
+
+export function voteInPoll(id, option) {
+  return api.post(`/posts/${id}/poll`, { option })
 }
 
 export function deleteLivePost(id) {

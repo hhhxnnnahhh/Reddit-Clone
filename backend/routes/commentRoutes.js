@@ -4,12 +4,13 @@ const mongoose = require('mongoose');
 const { Comment } = require('../models/Comment');
 const { Post } = require('../models/Post');
 const { Membership } = require('../models/Membership');
-const { requireAuth } = require('../middleware/requireAuth');
+const { requireAuth, optionalAuth } = require('../middleware/requireAuth');
+const { CommentVote } = require('../models/CommentVote');
 
 const router = express.Router();
 
 // GET /api/comments/post/:postId
-router.get('/post/:postId', async (req, res, next) => {
+router.get('/post/:postId', optionalAuth, async (req, res, next) => {
   try {
     const { postId } = req.params;
 
@@ -26,23 +27,106 @@ router.get('/post/:postId', async (req, res, next) => {
       return res.status(404).json({ message: 'Post not found' });
     }
 
-    if (post.isLocked) {
-      return res.status(403).json({ message: 'Comments are locked on this post.' });
-    }
-
-    const membership = await Membership.findOne({ communityId: post.communityId ?? post.community, userId: req.user._id }).lean();
-    if (membership?.isBanned && (!membership.banExpiresAt || new Date(membership.banExpiresAt) > new Date())) {
-      return res.status(403).json({ message: 'You are banned from commenting in this community.' });
-    }
-    if (membership?.isMuted && (!membership.muteExpiresAt || new Date(membership.muteExpiresAt) > new Date())) {
-      return res.status(403).json({ message: 'You are muted in this community.' });
-    }
-
     const comments = await Comment.find({ postId })
       .sort({ createdAt: 1 })
-      .populate('authorId', 'username displayName avatarUrl');
+      .populate('authorId', 'username displayName avatarUrl')
+      .lean();
 
-    res.json(comments);
+    const commentIds = comments.map((comment) => comment._id);
+
+    const [voteScores, userVotes] = await Promise.all([
+      CommentVote.aggregate([
+        { $match: { commentId: { $in: commentIds } } },
+        {
+          $group: {
+            _id: '$commentId',
+            score: { $sum: '$value' },
+          },
+        },
+      ]),
+      req.user
+        ? CommentVote.find({
+          commentId: { $in: commentIds },
+          userId: req.user._id,
+        }).lean()
+        : [],
+    ]);
+
+    const scoreMap = new Map(
+      voteScores.map((vote) => [vote._id.toString(), vote.score])
+    );
+
+    const userVoteMap = new Map(
+      userVotes.map((vote) => [vote.commentId.toString(), vote.value])
+    );
+
+    res.json(
+      comments.map((comment) => ({
+        ...comment,
+        score: scoreMap.get(comment._id.toString()) || 0,
+        userVote: userVoteMap.get(comment._id.toString()) || 0,
+      }))
+    );
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/comments/:commentId/vote
+router.post('/:commentId/vote', requireAuth, async (req, res, next) => {
+  try {
+    const { commentId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(commentId)) {
+      return res.status(400).json({ message: 'Invalid commentId' });
+    }
+
+    const value = Number(req.body?.value);
+
+    if (![1, -1, 0].includes(value)) {
+      return res.status(400).json({
+        message: 'Vote value must be 1, -1, or 0',
+      });
+    }
+
+    const comment = await Comment.findOne({
+      _id: commentId,
+      isDeleted: false,
+      isRemoved: false,
+    });
+
+    if (!comment) {
+      return res.status(404).json({ message: 'Comment not found' });
+    }
+
+    const existing = await CommentVote.findOne({
+      userId: req.user._id,
+      commentId: comment._id,
+    });
+
+    if (value === 0) {
+      if (existing) {
+        await CommentVote.deleteOne({ _id: existing._id });
+      }
+    } else {
+      await CommentVote.findOneAndUpdate(
+        { userId: req.user._id, commentId: comment._id },
+        { $set: { value } },
+        { upsert: true, new: true }
+      );
+    }
+
+    const votes = await CommentVote.find({
+      commentId: comment._id,
+    }).lean();
+
+    const score = votes.reduce((total, vote) => total + vote.value, 0);
+
+    res.json({
+      commentId: comment._id.toString(),
+      score,
+      userVote: value,
+    });
   } catch (err) {
     next(err);
   }
@@ -149,10 +233,13 @@ router.delete('/:commentId', requireAuth, async (req, res, next) => {
     await comment.save();
 
     // Update the post's comment count
-    await Post.updateOne(
-      { _id: comment.postId, commentsCount: { $gt: 0 } },
-      { $inc: { commentsCount: -1 } }
-    );
+    // Only top-level comments affect the post's comment count
+    if (!comment.parentCommentId) {
+      await Post.updateOne(
+        { _id: comment.postId, commentsCount: { $gt: 0 } },
+        { $inc: { commentsCount: -1 } }
+      );
+    }
 
     res.json({ message: 'Comment deleted successfully' });
   } catch (err) {
@@ -198,4 +285,5 @@ router.patch('/:commentId', requireAuth, async (req, res, next) => {
     next(err);
   }
 });
+
 module.exports = router;

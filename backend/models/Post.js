@@ -1,9 +1,21 @@
 const mongoose = require('mongoose');
 
+const postTypes = ['text', 'link', 'image', 'poll', 'repost'];
+const postFlairs = ['Discussion', 'Question', 'Showcase', 'Help', 'News'];
+
 const postSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 300 },
     content: { type: String, default: '' },
+    type: { type: String, enum: postTypes, default: 'text' },
+    flair: { type: String, enum: [...postFlairs, ''], default: '' },
+    linkUrl: String,
+    image: { type: Buffer, select: false },
+    imageType: { type: String, select: false },
+    imageAlt: String,
+    pollOptions: { type: [String], default: undefined },
+    pollVotes: { type: [{ _id: false, userId: mongoose.Schema.Types.ObjectId, option: Number }], default: undefined, select: false },
+    originalPostId: { type: mongoose.Schema.Types.ObjectId, ref: 'Post' },
     authorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     communityId: { type: mongoose.Schema.Types.ObjectId, ref: 'Community', required: true },
     communityName: { type: String, required: true, trim: true },
@@ -39,4 +51,4 @@ postSchema.index({ isRemoved: 1, createdAt: -1, _id: -1 });
 
 const Post = mongoose.models.Post || mongoose.model('Post', postSchema);
 
-module.exports = { Post };
+module.exports = { Post, postTypes, postFlairs };

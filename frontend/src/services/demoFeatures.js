@@ -1,4 +1,3 @@
-import { mockNotifications } from '../data/mockNotifications'
 import { getProfiles } from './profileDirectory'
 import { addNotification, postAccountId, updatePostData } from './postStore'
 
@@ -44,45 +43,5 @@ export function sendMessage(user, recipientId, content) {
       message: `New message from u/${user.username}`,
       to: `/chat?with=${encodeURIComponent(user.username)}`,
     })
-  })
-}
-
-export function getDemoNotifications(account, user) {
-  const received = account.notifications.map(({ id, type, community, message, to, read, createdAt }) => ({
-    id,
-    type,
-    community,
-    text: message,
-    link: to,
-    read,
-    time: new Date(createdAt).toLocaleString(),
-  }))
-  const samples = user?.username === 'demo_user'
-    ? mockNotifications.map((item) => ({ ...item, read: item.read || account.readSampleNotifications.includes(item.id) }))
-    : []
-  return [...received, ...samples]
-}
-
-export function readNotifications(user, notificationId) {
-  updatePostData(user, (_, account) => {
-    account.notifications = account.notifications.map((item) =>
-      !notificationId || item.id === notificationId ? { ...item, read: true } : item,
-    )
-    if (user.username === 'demo_user') {
-      const sampleIds = mockNotifications.filter(({ id }) => !notificationId || id === notificationId).map(({ id }) => id)
-      account.readSampleNotifications = [...new Set([...account.readSampleNotifications, ...sampleIds])]
-    }
-  })
-}
-
-export function saveAdDraft(user, fields) {
-  const headline = fields.headline.trim()
-  const copy = fields.copy.trim()
-  if (!headline || !copy) throw new Error('Enter a headline and ad text.')
-  const url = new URL(fields.destination.trim())
-  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Use an HTTP or HTTPS destination.')
-
-  updatePostData(user, (_, account) => {
-    account.adDraft = { headline, copy, destination: url.href }
   })
 }

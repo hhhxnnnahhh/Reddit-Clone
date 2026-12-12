@@ -1,6 +1,6 @@
 const { Router } = require('express');
 const { Types, isObjectIdOrHexString } = require('mongoose');
-const { Post } = require('../models/Post');
+const { Post, postTypes, postFlairs } = require('../models/Post');
 const { Community } = require('../models/Community');
 const { User } = require('../models/User');
 const { Vote } = require('../models/Vote');
@@ -13,6 +13,33 @@ const { findCommunityByName } = require('../middleware/requireModerator');
 const router = Router();
 const activePost = { isRemoved: { $ne: true } };
 const preferenceFields = new Map([['saved', 'savedBy'], ['hidden', 'hiddenBy']]);
+const timeRanges = new Map([['day', 1], ['week', 7], ['month', 30], ['year', 365]]);
+const imageSignatures = {
+  'image/png': (bytes) => bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')),
+  'image/jpeg': (bytes) => bytes.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex')),
+  'image/webp': (bytes) => bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP',
+};
+
+function readImage(value) {
+  const match = typeof value === 'string' && value.length <= 2796250 &&
+    value.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/);
+  if (!match) return null;
+  const bytes = Buffer.from(match[2], 'base64');
+  return bytes.length <= 2 * 1024 * 1024 && imageSignatures[match[1]](bytes)
+    ? { image: bytes, imageType: match[1] } : null;
+}
+
+function publicPoll(post, userId) {
+  if (!post.pollOptions?.length) return null;
+  const counts = post.pollOptions.map(() => 0);
+  let selected = null;
+  for (const vote of post.pollVotes ?? []) {
+    if (counts[vote.option] === undefined) continue;
+    counts[vote.option] += 1;
+    if (userId && vote.userId.toString() === userId.toString()) selected = vote.option;
+  }
+  return { options: post.pollOptions, counts, selected };
+}
 
 function pageNumber(value, fallback, maximum) {
   if (value === undefined) return fallback;
@@ -31,6 +58,12 @@ function publicPost(post, author, community, userId, userVote = 0) {
     id: post._id.toString(),
     title: post.title,
     content: post.content ?? post.body ?? '',
+    type: post.type ?? 'text',
+    flair: post.flair ?? '',
+    linkUrl: post.linkUrl,
+    imageAlt: post.imageAlt,
+    poll: publicPoll(post, userId),
+    originalPostId: post.originalPostId?.toString(),
     authorId: authorId?.toString() ?? null,
     authorName: author?.username ?? '[deleted]',
     author: author ? {
@@ -60,7 +93,7 @@ function publicPost(post, author, community, userId, userVote = 0) {
 }
 
 function readPostFields(body, partial = false) {
-  const { title, content, communityId, community } = body ?? {};
+  const { title, content, communityId, community, flair, type, linkUrl, imageData, imageAlt, pollOptions, originalPostId } = body ?? {};
   const fields = {};
   const errors = {};
 
@@ -81,14 +114,68 @@ function readPostFields(body, partial = false) {
   if (partial && (communityId !== undefined || community !== undefined)) {
     errors.community = 'A post cannot move to another community.';
   }
+  if (flair !== undefined) {
+    if (flair !== '' && !postFlairs.includes(flair)) errors.flair = 'Choose a valid post flair.';
+    else fields.flair = flair;
+  }
+  if (partial) {
+    if (type !== undefined || pollOptions !== undefined || originalPostId !== undefined) {
+      errors.type = 'The post type, poll choices, and original post cannot be changed.';
+    }
+  } else {
+    fields.type = type ?? 'text';
+    if (!postTypes.includes(fields.type)) errors.type = 'Choose a valid post type.';
+    if (fields.type === 'poll') {
+      const options = Array.isArray(pollOptions) && pollOptions.map((option) => typeof option === 'string' ? option.trim() : '');
+      if (!options || options.length < 2 || options.length > 6 || options.some((option) => !option || option.length > 80) ||
+          new Set(options.map((option) => option.toLowerCase())).size !== options.length) {
+        errors.pollOptions = 'Enter 2 to 6 different poll choices, up to 80 characters each.';
+      } else fields.pollOptions = options;
+    }
+    if (fields.type === 'repost') {
+      if (!isObjectIdOrHexString(originalPostId)) errors.originalPostId = 'Choose a valid original post.';
+      else fields.originalPostId = originalPostId;
+    }
+  }
+  if (linkUrl !== undefined || fields.type === 'link') {
+    try {
+      if (typeof linkUrl !== 'string' || linkUrl.length > 2048) throw new Error();
+      const url = new URL(linkUrl);
+      if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error();
+      fields.linkUrl = url.href;
+    } catch {
+      errors.linkUrl = 'Enter a valid HTTP or HTTPS link.';
+    }
+  }
+  if (imageData !== undefined || fields.type === 'image') {
+    const image = readImage(imageData);
+    if (!image) errors.image = 'Choose a JPG, PNG or WebP image up to 2 MB.';
+    else Object.assign(fields, image);
+  }
+  if (imageAlt !== undefined) {
+    if (typeof imageAlt !== 'string' || imageAlt.length > 250) errors.imageAlt = 'Use up to 250 characters for the image description.';
+    else fields.imageAlt = imageAlt.trim();
+  }
+  if (linkUrl !== undefined && (imageData !== undefined || imageAlt !== undefined)) {
+    errors.type = 'Choose a link or an image.';
+  }
+  if (linkUrl !== undefined && (imageData !== undefined || imageAlt !== undefined)) {
+    errors.type = 'Choose a link or an image.';
+  }
+  if (!partial && ((linkUrl !== undefined && fields.type !== 'link') ||
+      ((imageData !== undefined || imageAlt !== undefined) && fields.type !== 'image'))) {
+    errors.type = 'The attachment must match the post type.';
+  }
   return { fields, errors };
 }
 
 router.get('/', optionalAuth, async (req, res) => {
-  const { sort = 'new', list = 'feed', communityId } = req.query;
+  const { sort = 'new', list = 'feed', communityId, flair, period = 'all', topic } = req.query;
   const page = pageNumber(req.query.page, 1, 10000);
   const limit = pageNumber(req.query.limit, 10, 50);
-  if (!['new', 'top'].includes(sort) || !['feed', 'saved', 'hidden'].includes(list) ||
+  if (!['new', 'top', 'hot'].includes(sort) || !['feed', 'saved', 'hidden'].includes(list) ||
+      (flair !== undefined && !postFlairs.includes(flair)) || (period !== 'all' && !timeRanges.has(period)) ||
+      (topic !== undefined && topic !== 'News') ||
       !page || !limit || (communityId !== undefined && !isObjectIdOrHexString(communityId))) {
     return res.status(400).json({ message: 'Invalid sort, list, community ID, or pagination.' });
   }
@@ -97,20 +184,38 @@ router.get('/', optionalAuth, async (req, res) => {
   }
 
   const filter = { ...activePost };
+  if (flair) filter.flair = flair;
+  if (sort === 'top' && period !== 'all') {
+    filter.createdAt = { $gte: new Date(Date.now() - timeRanges.get(period) * 86400000) };
+  }
   if (communityId) {
     const id = new Types.ObjectId(communityId);
     filter.$or = [{ communityId: id }, { communityId: { $exists: false }, community: id }];
+  }
+  if (topic) {
+    const ids = (await Community.find({ topics: topic }).select('_id').lean()).map(({ _id }) => _id);
+    filter.$and = [{ $or: [{ communityId: { $in: ids } }, { communityId: { $exists: false }, community: { $in: ids } }] }];
   }
   if (req.user) {
     if (list === 'feed') filter.hiddenBy = { $ne: req.user._id };
     else filter[preferenceFields.get(list)] = req.user._id;
   }
   const newest = { createdAt: -1, _id: -1 };
-  const pipeline = [{ $match: filter }];
-  if (sort === 'top') {
+  const pipeline = [{ $match: filter }, { $project: { image: 0, imageType: 0 } }];
+  if (sort !== 'new') {
     pipeline.push({ $addFields: { feedUpvotes: { $ifNull: ['$upvotes', { $max: ['$score', 0] }] } } });
   }
-  pipeline.push({ $sort: sort === 'top' ? { feedUpvotes: -1, ...newest } : newest });
+  if (sort === 'hot') {
+    pipeline.push({ $addFields: {
+      hotScore: { $divide: [
+        '$feedUpvotes',
+        { $pow: [{ $add: [2, { $divide: [{ $max: [0, { $subtract: ['$$NOW', { $ifNull: ['$createdAt', new Date(0)] }] }] }, 3600000] }] }, 1.5] },
+      ] },
+    } });
+  }
+  const sortFields = sort === 'hot' ? { hotScore: -1, ...newest }
+    : sort === 'top' ? { feedUpvotes: -1, ...newest } : newest;
+  pipeline.push({ $sort: sortFields });
 
   const [result] = await Post.aggregate([
     ...pipeline,
@@ -160,6 +265,9 @@ router.post('/', requireAuth, async (req, res) => {
     ? await Community.findById(communityId)
     : await findCommunityByName(community.trim().replace(/^r\//i, ''));
   if (!selected) return res.status(404).json({ message: 'Community not found' });
+  if (fields.originalPostId && !(await Post.exists({ _id: fields.originalPostId, ...activePost, type: { $ne: 'repost' } }))) {
+    return res.status(404).json({ message: 'Original post not found or already a repost' });
+  }
 
   const membership = await Membership.findOne({ communityId: selected._id, userId: req.user._id }).lean();
   if (membership?.isBanned && (!membership.banExpiresAt || new Date(membership.banExpiresAt) > new Date())) {
@@ -230,8 +338,32 @@ router.param('postId', (req, res, next, id) => {
   return next();
 });
 
+router.get('/:postId/image', async (req, res) => {
+  const post = await Post.findOne({ _id: req.params.postId, ...activePost, type: 'image' }).select('+image +imageType');
+  if (!post?.image) return res.status(404).json({ message: 'Image not found' });
+  return res.type(post.imageType).send(post.image);
+});
+
+router.post('/:postId/poll', requireAuth, async (req, res) => {
+  const { option } = req.body ?? {};
+  if (!Number.isInteger(option) || option < 0 || option > 5) {
+    return res.status(400).json({ message: 'Choose a valid poll option.' });
+  }
+  const filter = { _id: req.params.postId, ...activePost, type: 'poll' };
+  const post = await Post.findOneAndUpdate({
+    ...filter, [`pollOptions.${option}`]: { $exists: true }, 'pollVotes.userId': { $ne: req.user._id },
+  }, { $push: { pollVotes: { userId: req.user._id, option } } }, { returnDocument: 'after' }).select('+pollVotes').lean();
+  if (post) return res.json({ poll: publicPoll(post, req.user._id) });
+  const existing = await Post.findOne(filter).select('+pollVotes').lean();
+  if (!existing) return res.status(404).json({ message: 'Poll not found.' });
+  if (!existing.pollOptions?.[option]) return res.status(400).json({ message: 'Choose a valid poll option.' });
+  const poll = publicPoll(existing, req.user._id);
+  if (poll.selected === option) return res.json({ poll });
+  return res.status(409).json({ message: 'You have already voted in this poll.' });
+});
+
 router.get('/:postId', optionalAuth, async (req, res) => {
-  const post = await Post.findOne({ _id: req.params.postId, ...activePost }).lean();
+  const post = await Post.findOne({ _id: req.params.postId, ...activePost }).select('+pollVotes').lean();
   if (!post) return res.status(404).json({ message: 'Post not found' });
 
   const actor = req.user ? { userId: req.user._id, postId: post._id } : null;
@@ -246,10 +378,16 @@ router.get('/:postId', optionalAuth, async (req, res) => {
 async function updateOwnedPost(req, res, fields) {
   const filter = { _id: req.params.postId, ...activePost };
   const owner = { $or: [{ authorId: req.user._id }, { authorId: { $exists: false }, author: req.user._id }] };
-  const post = await Post.findOneAndUpdate({ ...filter, ...owner }, { $set: fields }, { new: true, runValidators: true }).lean();
+  const attachmentType = fields.linkUrl ? 'link' : fields.image || fields.imageAlt !== undefined ? 'image' : null;
+  const post = await Post.findOneAndUpdate({
+    ...filter, ...owner, ...(attachmentType && { type: attachmentType }),
+  }, { $set: fields }, { returnDocument: 'after', runValidators: true }).select('+pollVotes').lean();
   if (post) {
     const community = post.communityName ? null : await Community.findById(post.communityId ?? post.community).select('name').lean();
     return res.json({ post: publicPost(post, req.user, community, req.user._id) });
+  }
+  if (attachmentType && await Post.exists({ ...filter, ...owner })) {
+    return res.status(400).json({ message: 'The attachment must match the post type.' });
   }
   if (await Post.exists(filter)) return res.status(403).json({ message: 'Only the author can change this post' });
   return res.status(404).json({ message: 'Post not found' });

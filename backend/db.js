@@ -4,8 +4,7 @@ let retrying = false;
 
 async function connectDB() {
   if (!process.env.MONGO_URI) {
-    console.log('MONGO_URI is missing in .env, so routes that need the database will not work');
-    return;
+    throw new Error('MONGO_URI is missing in .env');
   }
 
   try {

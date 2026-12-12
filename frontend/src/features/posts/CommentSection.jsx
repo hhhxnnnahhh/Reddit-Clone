@@ -1,27 +1,50 @@
 
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { createComment } from '../../services/mockCommentService'
+import { getCommentsByPost, createComment } from '../../services/commentService'
 import { usePosts } from './usePosts'
 import CommentForm from './CommentForm'
 import CommentThread from './CommentThread'
 
-export default function CommentSection({
-  postId,
-  isModerator,
-  isLocked = false,
-}) {
-  const { comments: allComments, user } = usePosts()
+export default function CommentSection({ postId, isModerator, isLocked = false }) {
+  const { user } = usePosts()
+  const [comments, setComments] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-  const comments = allComments.filter(
-    (comment) => comment.postId === postId
-  )
+  async function loadComments() {
+    try {
+      setError('')
+      const data = await getCommentsByPost(postId)
+      setComments(data)
+    } catch (err) {
+      setError(err.message || 'Failed to load comments')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    setLoading(true)
+    loadComments()
+  }, [postId])
+
+  async function handleCreateComment(content) {
+    try {
+      await createComment(postId, content)
+      await loadComments()
+    } catch (err) {
+      setError(err.message || 'Failed to create comment')
+      throw err
+    }
+  }
 
   const topLevelComments = comments.filter(
     (comment) => !comment.parentCommentId
   )
 
   const commentCount = comments.filter(
-    (comment) => !comment.isDeleted
+    (comment) => !comment.isDeleted && !comment.isRemoved
   ).length
 
   return (
@@ -39,7 +62,7 @@ export default function CommentSection({
         </p>
       ) : user ? (
         <CommentForm
-          onSubmit={(content) => createComment(postId, content)}
+          onSubmit={handleCreateComment}
           placeholder="What are your thoughts?"
           submitLabel="Comment"
         />
@@ -58,7 +81,15 @@ export default function CommentSection({
 
       <hr className="border-0 border-t border-border" />
 
-      {topLevelComments.length === 0 ? (
+      {error && (
+        <p className="text-sm text-red-500">{error}</p>
+      )}
+
+      {loading ? (
+        <p className="py-8 text-center text-sm text-muted">
+          Loading comments...
+        </p>
+      ) : topLevelComments.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted">
           No comments yet. Be the first to share your thoughts!
         </p>
@@ -75,6 +106,7 @@ export default function CommentSection({
               isModerator={isModerator}
               allComments={comments}
               postId={postId}
+              onCommentsChanged={loadComments}
             />
           ))}
         </div>

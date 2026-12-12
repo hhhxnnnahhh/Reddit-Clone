@@ -102,7 +102,6 @@ export function getPostAccount(data, user) {
     votes: {},
     commentVotes: {},
     joined: [],
-    history: [],
     customFeeds: [],
     notifications: [],
     readSampleNotifications: [],
@@ -141,65 +140,10 @@ export function toggleHiddenPost(user, postId) {
   togglePostList(user, postId, 'hidden')
 }
 
-function validatePost(fields, communities) {
-  if (!communities.some(({ name }) => fields.community === `r/${name}`)) return 'Choose a community.'
-  if (!fields.title.trim()) return 'Enter a title.'
-  if (fields.title.trim().length > 300) return 'Use 300 characters or fewer in the title.'
-  return ''
-}
-
-function postFields(fields) {
-  return {
-    title: fields.title.trim(),
-    content: fields.content.trim(),
-    community: fields.community,
-  }
-}
-
 function findOwnedPost(data, postId, authorId) {
   const post = data.posts.find(({ id }) => id === postId)
   if (!post || post.authorId !== authorId) throw new Error('This post is unavailable for editing.')
   return post
-}
-
-export function publishPost(user, fields, selectedCommunity) {
-  return updatePostData(user, (data, account, authorId) => {
-    const communities = selectedCommunity ? [...data.communities, selectedCommunity] : data.communities
-    const error = validatePost(fields, communities)
-    if (error) throw new Error(error)
-
-    const post = {
-      ...postFields(fields),
-      id: crypto.randomUUID(),
-      authorId,
-      authorName: user.username,
-      createdAt: new Date().toISOString(),
-      upvotes: 0,
-      commentsCount: 0,
-    }
-
-    if (selectedCommunity && !data.communities.some(({ name }) => name === selectedCommunity.name)) {
-      data.communities = [...data.communities, {
-        ...selectedCommunity,
-        moderatorId: selectedCommunity.isModerator ? authorId : null,
-      }]
-    }
-    data.posts = [post, ...data.posts]
-    return post
-  })
-}
-
-export function editPost(user, postId, fields) {
-  return updatePostData(user, (data, account, authorId) => {
-    const post = findOwnedPost(data, postId, authorId)
-    const updatedFields = { ...fields, community: post.community }
-    const error = validatePost(updatedFields, data.communities)
-    if (error) throw new Error(error)
-
-    data.posts = data.posts.map((item) => item.id === postId
-      ? { ...post, ...postFields(updatedFields), edited: true }
-      : item)
-  })
 }
 
 export function deletePost(user, postId, asModerator = false) {
@@ -217,7 +161,6 @@ export function deletePost(user, postId, asModerator = false) {
     for (const entry of Object.values(data.accounts)) {
       entry.saved = entry.saved?.filter((id) => id !== postId)
       entry.hidden = entry.hidden?.filter((id) => id !== postId)
-      entry.history = entry.history?.filter(({ id }) => id !== postId)
       if (entry.votes) delete entry.votes[postId]
       entry.notifications = entry.notifications?.filter(({ to }) => to !== `/post/${postId}`)
       if (entry.commentVotes) {
@@ -269,60 +212,6 @@ export function setCommentVote(user, postId, commentId, value) {
     )
 
     return { score, userVote: value }
-  })
-}
-
-export function createCommunity(user, fields) {
-  const name = fields.name.trim()
-  if (!/^[a-zA-Z0-9_]{3,21}$/.test(name)) {
-    throw new Error('Use 3 to 21 letters, numbers, or underscores for the community name.')
-  }
-  if (!fields.description.trim()) throw new Error('Enter a community description.')
-
-  return updatePostData(user, (data, account, authorId) => {
-    if (data.communities.some((community) => community.name.toLowerCase() === name.toLowerCase())) {
-      throw new Error('That community name is already taken.')
-    }
-    const community = {
-      ...fields,
-      name,
-      title: name,
-      description: fields.description.trim(),
-      id: crypto.randomUUID(),
-      moderatorId: authorId,
-      members: 1,
-    }
-    account.joined = [...account.joined, community.id]
-    data.communities = [...data.communities, community]
-    return community
-  })
-}
-
-export function toggleCommunityMembership(user, communityId) {
-  updatePostData(user, (data, account) => {
-    const community = data.communities.find(({ id }) => id === communityId)
-    if (!community) throw new Error('Community not found.')
-    const joined = account.joined.includes(communityId)
-    account.joined = joined ? account.joined.filter((id) => id !== communityId) : [...account.joined, communityId]
-    data.communities = data.communities.map((item) => item.id === communityId
-      ? { ...community, members: Math.max(0, community.members + (joined ? -1 : 1)) }
-      : item)
-  })
-}
-
-export function recordPostView(user, postId) {
-  updatePostData(user, (data, account) => {
-    if (!data.posts.some(({ id }) => id === postId)) return
-    account.history = [
-      { id: postId, viewedAt: new Date().toISOString() },
-      ...account.history.filter(({ id }) => id !== postId),
-    ].slice(0, 100)
-  })
-}
-
-export function clearPostHistory(user) {
-  updatePostData(user, (data, account) => {
-    account.history = []
   })
 }
 
