@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import api from "../shared/api";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { usePosts } from "../features/posts/usePosts";
 import { usePostApi } from "../features/posts/usePostApi";
@@ -9,6 +9,7 @@ import VoteButton from "../features/posts/VoteButton";
 import CommentSection from "../features/posts/CommentSection";
 import AISummary from "../features/posts/AISummary";
 import PostActions from "../features/posts/PostActions";
+import PostExtras from "../features/posts/PostExtras";
 
 import {
   communityPath,
@@ -42,6 +43,7 @@ export default function PostDetailPage({
   onBack,
 }) {
   const navigate = useNavigate();
+  const { state } = useLocation();
 
   // Get posts and account information from the shared store
   const {
@@ -54,8 +56,9 @@ export default function PostDetailPage({
 
   // Find the selected post
   const localPost = posts.find((item) => item.id === postId);
-  const remote = usePostApi(!localPost && /^[a-f0-9]{24}$/i.test(postId) ? `/posts/${postId}` : null);
-  const storedPost = remote.data?.post ? livePost(remote.data.post) : localPost;
+  const useDatabasePost = /^[a-f0-9]{24}$/i.test(postId);
+  const remote = usePostApi(useDatabasePost ? `/posts/${encodeURIComponent(postId)}` : null);
+  const storedPost = useDatabasePost ? (remote.data?.post && livePost(remote.data.post)) : localPost;
 
   // Adapt the stored post to the format used by the detail page
   const post = storedPost
@@ -171,6 +174,10 @@ export default function PostDetailPage({
 
           <span>{timeAgo(post.createdAt)}</span>
 
+          {post.flair && (
+            <Link className="rounded-md bg-surface-hover px-2 py-1 font-semibold text-text hover:underline"
+              to={`/?flair=${encodeURIComponent(post.flair)}`}>{post.flair}</Link>
+          )}
           {post.edited && (
             <>
               <span>·</span>
@@ -190,6 +197,9 @@ export default function PostDetailPage({
             {post.content}
           </p>
         )}
+
+        <PostExtras post={post} user={user} interactive />
+        {state?.draftNotice && <p role="status" className="mt-3 text-sm text-muted">{state.draftNotice}</p>}
 
         {/* Voting, comments and post actions */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -223,6 +233,9 @@ export default function PostDetailPage({
             allowModeration={isModerator}
             onChange={remote.refresh}
           />
+          {user && post.fromApi && post.type !== 'repost' && (
+            <Link className="rounded-lg px-2.5 py-2 text-sm font-medium hover:bg-surface-hover" to={`/submit?repost=${post.id}`}>Repost</Link>
+          )}
 
         </div>
       </article>
