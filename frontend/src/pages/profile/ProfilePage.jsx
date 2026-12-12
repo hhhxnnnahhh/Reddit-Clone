@@ -1,7 +1,9 @@
-import { useState } from 'react';
+
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
-import { findProfile } from '../../services/profileDirectory';
+import api from '../../shared/api';
+import { useAuth } from '../../features/auth/AuthContext';
 import PostCard from '../../features/posts/PostCard';
 import PostFeedPage from '../../features/posts/PostFeedPage';
 import { usePosts } from '../../features/posts/usePosts';
@@ -9,11 +11,7 @@ import { usePostApi } from '../../features/posts/usePostApi';
 import { livePost } from '../../services/postApi';
 import PostHistory from '../../features/posts/PostHistory';
 
-import {
-  communityPath,
-  postAccountId,
-} from '../../services/postStore';
-
+import { communityPath } from '../../services/postStore';
 import { useKarma } from '../../shared/karma';
 import TrophyCase from '../../features/trophies/TrophyCase';
 
@@ -21,51 +19,137 @@ import './ProfilePage.css';
 
 function ProfilePage() {
   const { username } = useParams();
+  const { user: signedInUser } = useAuth();
 
-
+  // Keep local data for existing private activity tabs.
   const {
-    posts,
-    comments,
+    posts: localPosts,
     account,
-    user: signedInUser,
   } = usePosts();
 
   const [activeTab, setActiveTab] = useState('Overview');
-  // My karma, counted by the backend from the database
-  const myKarma = useKarma();
-  const ownProfile = signedInUser?.username.toLowerCase() === username.toLowerCase();
-  const upvotedRequest = usePostApi(
-    ownProfile && activeTab === 'Upvoted' ? '/me/upvoted' : null
-  );
-  const downvotedRequest = usePostApi(
-    ownProfile && activeTab === 'Downvoted' ? '/me/downvoted' : null
-  );
-  const user = ownProfile
-    ? { ...signedInUser, id: postAccountId(signedInUser) }
-    : findProfile(username);
+  const [profile, setProfile] = useState(null);
+  const [userPosts, setUserPosts] = useState([]);
+  const [userComments, setUserComments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  if (!user) {
+  const myKarma = useKarma();
+
+  const isOwnProfile =
+    signedInUser?.username?.toLowerCase() === username?.toLowerCase();
+
+  // Keep the latest backend-powered voting requests.
+  const upvotedRequest = usePostApi(
+    isOwnProfile && activeTab === 'Upvoted' ? '/me/upvoted' : null
+  );
+
+  const downvotedRequest = usePostApi(
+    isOwnProfile && activeTab === 'Downvoted' ? '/me/downvoted' : null
+  );
+
+  // Load the profile, posts, and comments from MongoDB.
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadProfile() {
+      try {
+        setLoading(true);
+        setError('');
+
+        const encodedUsername = encodeURIComponent(username);
+
+        const [profileResponse, postsResponse, commentsResponse] =
+          await Promise.all([
+            api.get(`/users/${encodedUsername}`, {
+              signal: controller.signal,
+            }),
+            api.get(`/users/${encodedUsername}/posts`, {
+              signal: controller.signal,
+            }),
+            api.get(`/users/${encodedUsername}/comments`, {
+              signal: controller.signal,
+            }),
+          ]);
+
+        setProfile(profileResponse.data);
+
+        const fetchedPosts = Array.isArray(postsResponse.data)
+          ? postsResponse.data
+          : [];
+
+        setUserPosts(
+          fetchedPosts.map((post) => ({
+            ...post,
+            authorName:
+              post.authorName ||
+              post.author?.username ||
+              post.author?.displayName ||
+              username,
+            fromApi: true,
+          }))
+        );
+
+        setUserComments(
+          Array.isArray(commentsResponse.data)
+            ? commentsResponse.data
+            : []
+        );
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(
+            err.response?.status === 404
+              ? 'User not found.'
+              : 'Could not load this profile. Please try again.'
+          );
+          setProfile(null);
+          setUserPosts([]);
+          setUserComments([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    if (username) {
+      loadProfile();
+    }
+
+    return () => controller.abort();
+  }, [username]);
+
+  if (loading) {
     return (
       <div className="profile-page">
-        <h1>User not found</h1>
-        <p>There is no user called u/{username}.</p>
+        <p>Loading profile...</p>
       </div>
     );
   }
 
-  // Check whether the profile belongs to the logged-in user
-  const isOwnProfile = user.id === postAccountId(signedInUser);
+  if (error || !profile) {
+    return (
+      <div className="profile-page">
+        <h1>User not found</h1>
+        <p>{error || `There is no user called u/${username}.`}</p>
+      </div>
+    );
+  }
 
-  // Use the database karma on my own profile
+  const user = {
+    ...profile,
+    avatar: profile.avatar || profile.avatarUrl || '',
+  };
+
   const karma = isOwnProfile
     ? myKarma
     : {
         postKarma: 0,
         commentKarma: 0,
-        total: user.karma,
+        total: user.karma ?? 0,
       };
 
-  // Private activity tabs are only available on your own profile
   const tabs = [
     'Overview',
     'Posts',
@@ -79,41 +163,40 @@ function ProfilePage() {
     ? activeTab
     : 'Overview';
 
-  // Get this user's posts and comments
-  const userPosts = posts.filter(
-    (post) => post.authorId === user.id
-  );
-
-  const userComments = comments.filter(
-    (comment) =>
-      !comment.isDeleted &&
-      comment.author?._id === user.id
-  );
-
   const upvotedPosts = (upvotedRequest.data?.posts ?? []).map(livePost);
   const downvotedPosts = (downvotedRequest.data?.posts ?? []).map(livePost);
 
-  // Display a comment together with the post it belongs to
   function renderProfileComment(comment) {
-    const parentPost = posts.find(
-      (post) => post.id === comment.postId
-    );
+    const parentPost =
+      comment.post ||
+      localPosts.find((post) => post.id === comment.postId);
 
-    const postUrl = parentPost
-      ? `/post/${encodeURIComponent(parentPost.id)}`
+    const postId = comment.postId || parentPost?.id;
+
+    const postUrl = postId
+      ? `/post/${encodeURIComponent(postId)}`
       : null;
 
+    const community =
+      parentPost?.community ||
+      (parentPost?.communityName
+        ? `r/${parentPost.communityName}`
+        : '');
+
+    const communityName = community.replace(/^r\//, '');
+
     return (
-      <article className="profile-post" key={comment._id}>
+      <article
+        className="profile-post"
+        key={comment._id || comment.id}
+      >
         <div className="mb-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
-          {parentPost?.community && (
+          {community && (
             <Link
-              to={communityPath(
-                parentPost.community.replace(/^r\//, '')
-              )}
+              to={communityPath(communityName)}
               className="font-semibold hover:underline"
             >
-              {parentPost.community}
+              {community.startsWith('r/') ? community : `r/${community}`}
             </Link>
           )}
 
@@ -134,7 +217,7 @@ function ProfilePage() {
               to={postUrl}
               className="font-semibold text-link underline underline-offset-2"
             >
-              {parentPost.title}
+              {parentPost?.title || 'a post'}
             </Link>
           ) : (
             <span className="text-sm text-muted">
@@ -143,27 +226,39 @@ function ProfilePage() {
           )}
         </p>
 
-        {postUrl ? (
-          <Link
-            to={postUrl}
-            className="block rounded-md p-1 -m-1 hover:bg-surface-hover transition-colors"
-          >
-            <p className="m-0 whitespace-pre-wrap wrap-break-word">
-              {comment.content}
-            </p>
-          </Link>
-        ) : (
-          <p className="m-0 whitespace-pre-wrap wrap-break-word">
-            {comment.content}
-          </p>
-        )}
+        <p className="m-0 whitespace-pre-wrap wrap-break-word">
+          {comment.content || comment.body}
+        </p>
       </article>
+    );
+  }
+
+  function renderPosts(postsToShow, onChange) {
+    return postsToShow.length > 0 ? (
+      postsToShow.map((post) => (
+        <PostCard
+          key={post.id}
+          post={post}
+          user={signedInUser}
+          account={account}
+          onChange={onChange}
+        />
+      ))
+    ) : (
+      <p>No posts yet.</p>
+    );
+  }
+
+  function renderComments() {
+    return userComments.length > 0 ? (
+      userComments.map(renderProfileComment)
+    ) : (
+      <p>No comments yet.</p>
     );
   }
 
   return (
     <div className="profile-page">
-
       {/* Profile Header */}
       <div className="profile-header">
         <div className="profile-avatar">
@@ -175,7 +270,7 @@ function ProfilePage() {
         </div>
 
         <div className="profile-info">
-          <h1>{user.displayName}</h1>
+          <h1>{user.displayName || user.username}</h1>
 
           <p className="profile-username">
             u/{user.username}
@@ -187,31 +282,27 @@ function ProfilePage() {
 
           <div className="profile-stats">
             <span>
-              <strong>
-                {karma.total.toLocaleString()}
-              </strong>{' '}
+              <strong>{karma.total.toLocaleString()}</strong>{' '}
               Karma
             </span>
 
             {isOwnProfile && (
               <>
                 <span>
-                  <strong>
-                    {karma.postKarma.toLocaleString()}
-                  </strong>{' '}
+                  <strong>{karma.postKarma.toLocaleString()}</strong>{' '}
                   Post karma
                 </span>
 
                 <span>
-                  <strong>
-                    {karma.commentKarma.toLocaleString()}
-                  </strong>{' '}
+                  <strong>{karma.commentKarma.toLocaleString()}</strong>{' '}
                   Comment karma
                 </span>
               </>
             )}
 
-            <span>Cake day: {user.cakeDay}</span>
+            {user.cakeDay && (
+              <span>Cake day: {user.cakeDay}</span>
+            )}
           </div>
         </div>
       </div>
@@ -238,20 +329,14 @@ function ProfilePage() {
 
       {/* Tab Content */}
       <div className="profile-content [&_article]:mb-3">
-
-        {/* Overview */}
         {visibleTab === 'Overview' && (
           <div>
-            {userPosts.length === 0 &&
-            userComments.length === 0 ? (
+            {userPosts.length === 0 && userComments.length === 0 ? (
               <div className="profile-empty-state">
-                <div className="empty-state-icon">âœ¦</div>
-
-                <h2>You don't have any posts yet</h2>
-
+                <div className="empty-state-icon">✦</div>
+                <h2>No posts or comments yet</h2>
                 <p>
-                  Once you post to a community, it'll show up here.
-                  If you'd rather hide your posts, update your settings.
+                  Posts and comments from this user will appear here.
                 </p>
               </div>
             ) : (
@@ -259,25 +344,14 @@ function ProfilePage() {
                 {userPosts.length > 0 && (
                   <>
                     <h3>Posts</h3>
-
-                    {userPosts.map((post) => (
-                      <PostCard
-                        key={post.id}
-                        post={post}
-                        user={signedInUser}
-                        account={account}
-                      />
-                    ))}
+                    {renderPosts(userPosts)}
                   </>
                 )}
 
                 {userComments.length > 0 && (
                   <>
                     <h3>Comments</h3>
-
-                    {userComments.map((comment) =>
-                      renderProfileComment(comment)
-                    )}
+                    {userComments.map(renderProfileComment)}
                   </>
                 )}
               </>
@@ -285,88 +359,42 @@ function ProfilePage() {
           </div>
         )}
 
-        {/* Posts */}
-        {visibleTab === 'Posts' && (
-          <div>
-            {userPosts.length > 0 ? (
-              userPosts.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  user={signedInUser}
-                  account={account}
-                />
-              ))
-            ) : (
-              <p>No posts yet.</p>
-            )}
-          </div>
-        )}
+        {visibleTab === 'Posts' && renderPosts(userPosts)}
 
-        {/* Comments */}
-        {visibleTab === 'Comments' && (
-          <div>
-            {userComments.length > 0 ? (
-              userComments.map((comment) =>
-                renderProfileComment(comment)
-              )
-            ) : (
-              <p>No comments yet.</p>
-            )}
-          </div>
-        )}
-
+        {visibleTab === 'Comments' && renderComments()}
+        
         {visibleTab === 'Saved' && <PostFeedPage list="saved" embedded />}
         {visibleTab === 'Hidden' && <PostFeedPage list="hidden" embedded />}
 
-        {/* Upvoted */}
         {visibleTab === 'Upvoted' && (
           <div>
-            {upvotedRequest.loading && <p role="status">Loading upvoted posts...</p>}
-            {upvotedRequest.error && <p role="alert">{upvotedRequest.error}</p>}
-            {!upvotedRequest.loading && !upvotedRequest.error && (
-              upvotedPosts.length > 0 ? (
-                upvotedPosts.map((post) => (
-                  <PostCard
-                    key={post.id}
-                    post={post}
-                    user={signedInUser}
-                    account={account}
-                    onChange={upvotedRequest.refresh}
-                  />
-                ))
-              ) : (
-                <p>No upvoted posts yet.</p>
-              )
+            {upvotedRequest.loading && (
+              <p role="status">Loading upvoted posts...</p>
             )}
+            {upvotedRequest.error && (
+              <p role="alert">{upvotedRequest.error}</p>
+            )}
+            {!upvotedRequest.loading && !upvotedRequest.error &&
+              renderPosts(upvotedPosts, upvotedRequest.refresh)}
           </div>
         )}
 
-        {/* Downvoted */}
         {visibleTab === 'Downvoted' && (
           <div>
-            {downvotedRequest.loading && <p role="status">Loading downvoted posts...</p>}
-            {downvotedRequest.error && <p role="alert">{downvotedRequest.error}</p>}
-            {!downvotedRequest.loading && !downvotedRequest.error && (
-              downvotedPosts.length > 0 ? (
-                downvotedPosts.map((post) => (
-                  <PostCard
-                    key={post.id}
-                    post={post}
-                    user={signedInUser}
-                    account={account}
-                    onChange={downvotedRequest.refresh}
-                  />
-                ))
-              ) : (
-                <p>No downvoted posts yet.</p>
-              )
+            {downvotedRequest.loading && (
+              <p role="status">Loading downvoted posts...</p>
             )}
+            {downvotedRequest.error && (
+              <p role="alert">{downvotedRequest.error}</p>
+            )}
+            {!downvotedRequest.loading && !downvotedRequest.error &&
+              renderPosts(downvotedPosts, downvotedRequest.refresh)}
           </div>
         )}
 
-        {visibleTab === 'History' && <PostHistory key={signedInUser.id} />}
-
+        {visibleTab === 'History' && (
+          <PostHistory key={signedInUser?.id} />
+        )}
       </div>
     </div>
   );
