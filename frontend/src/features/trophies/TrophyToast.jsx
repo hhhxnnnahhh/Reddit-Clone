@@ -11,7 +11,8 @@ function TrophyToast() {
 
   // Compare earned trophies with the ones we already showed this user.
   useEffect(() => {
-    if (!user) return
+    // Wait until the stats come back from the backend.
+    if (!user || trophies.length === 0) return
     const key = `trophiesSeen:${user.id}`
     const earned = trophies.filter((trophy) => trophy.earned)
 

@@ -1,6 +1,6 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useCommunities } from '../features/communities/useCommunities'
-import { communityPath } from '../services/postStore'
+import api from './api'
 
 function formatMembers(count) {
   if (count >= 1000) return `${(count / 1000).toFixed(count >= 10000 ? 0 : 1).replace('.0', '')}K`
@@ -8,7 +8,25 @@ function formatMembers(count) {
 }
 
 function RightSidebar() {
-  const { communities, loading, error } = useCommunities()
+  const [communities, setCommunities] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+
+  // Load all communities from the database, then show the 5 with the most members.
+  useEffect(() => {
+    async function load() {
+      try {
+        const res = await api.get('/communities')
+        setCommunities(res.data)
+      } catch {
+        setError(true)
+      } finally {
+        setLoading(false)
+      }
+    }
+    load()
+  }, [])
+
   const popular = [...communities].sort((a, b) => b.members - a.members).slice(0, 5)
 
   return (
@@ -25,7 +43,7 @@ function RightSidebar() {
             {popular.map((community, index) => (
               <li key={community.id}>
                 <Link
-                  to={communityPath(community.name)}
+                  to={`/community/${encodeURIComponent(community.name)}`}
                   className="flex items-center gap-3 rounded px-1 py-2 hover:bg-surface-hover"
                 >
                   <span className="w-4 text-sm font-medium text-muted">{index + 1}</span>

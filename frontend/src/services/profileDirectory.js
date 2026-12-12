@@ -1,8 +1,7 @@
 import { mockUsers } from '../data/mockUsers'
-import { listMockProfiles } from '../mocks/db'
 
 export function getProfiles() {
-  return [...listMockProfiles(), ...mockUsers]
+  return mockUsers
 }
 
 export function findProfile(username) {

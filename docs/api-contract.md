@@ -1,10 +1,10 @@
 # API Contract
 
-Base URL: `/api` (set by `VITE_API_URL`). Mock handlers in `src/mocks/handlers/` must use these exact URLs and response shapes.
+Base URL: `/api` (set by `VITE_API_URL`). Every endpoint below is served by the real backend and stored in MongoDB.
 
 Authenticated requests send `Authorization: Bearer <token>`.
 
-User object used in every response: `{ "id": number, "username": "string", "email": "string", "displayName": "string", "bio": "string", "avatarUrl": "string or null", "interests": ["string"] }`
+User object used in every response: `{ "id": "string (MongoDB id)", "username": "string", "email": "string", "displayName": "string", "bio": "string", "avatarUrl": "string or null", "interests": ["string"] }`
 
 ## Template
 
@@ -105,3 +105,47 @@ Protected routes return 401 without a valid token. Invalid input returns 400, mi
 - **Request body:** `multipart/form-data` with one file field named `avatar` (image, max 1MB)
 - **Success response (200):** `{ "user": { ...user } }` (`avatarUrl` is the new image URL)
 - **Errors:** `400` - `{ "message": "Please upload an image file" }` or `{ "message": "Image must be 1MB or smaller" }`; `401` - `{ "message": "Not logged in" }`
+
+### GET /api/me/stats
+
+- **Used by:** karma in the user menu and profile, Trophy Case, trophy pop-up
+- **Request body:** none (needs the Authorization header)
+- **Success response (200):** `{ "stats": { "postKarma": number, "commentKarma": number, "karma": number, "postCount": number, "commentCount": number, "joinedCount": number, "savedCount": number, "bestPostScore": number } }`
+- Post karma is upvotes minus downvotes on the user's visible posts. Comment karma is the sum of other users' votes (+1/-1) on the user's comments (`commentvotes` collection). `bestPostScore` is the most upvotes on one post.
+- **Errors:** `401` - `{ "message": "Not logged in" }`
+
+### GET /api/me/ad-draft
+
+- **Used by:** Ad draft page (`/advertise/draft`)
+- **Request body:** none (needs the Authorization header)
+- **Success response (200):** `{ "adDraft": { "headline": "string", "copy": "string", "destination": "string" } }`, or `{ "adDraft": null }` if nothing is saved
+- **Errors:** `401` - `{ "message": "Not logged in" }`
+
+### PUT /api/me/ad-draft
+
+- **Used by:** Ad draft page
+- **Request body:** `{ "headline": "string (1-100)", "copy": "string (1-500)", "destination": "http:// or https:// link" }`
+- **Success response (200):** `{ "adDraft": { "headline": "string", "copy": "string", "destination": "string" } }`
+- **Errors:** `400` - `{ "message": "Could not save ad draft", "errors": { "headline": "...", "copy": "...", "destination": "..." } }` (only the fields that failed); `401` - `{ "message": "Not logged in" }`
+
+### GET /api/notifications
+
+- **Used by:** Notifications page and the dot on the bell in the navbar
+- **Request body:** none (needs the Authorization header)
+- **Success response (200):** `{ "notifications": [{ "id": "string", "type": "upvote | comment | reply", "text": "string", "community": "string", "link": "/post/:postId", "createdAt": "ISO date", "read": boolean }] }`
+- Built from the database, newest first, at most 50: upvotes other users gave your posts, comments on your posts, and replies to your comments. Your own actions are not included.
+- **Errors:** `401` - `{ "message": "Not logged in" }`
+
+### POST /api/notifications/read-all
+
+- **Used by:** "Mark all as read" button
+- **Request body:** none (needs the Authorization header)
+- **Success response (200):** `{ "message": "All notifications marked as read" }`
+- **Errors:** `401` - `{ "message": "Not logged in" }`
+
+### POST /api/notifications/:id/read
+
+- **Used by:** clicking one notification
+- **Request body:** none (needs the Authorization header). `:id` is the notification `id` from the list.
+- **Success response (200):** `{ "message": "Notification marked as read" }`
+- **Errors:** `401` - `{ "message": "Not logged in" }`

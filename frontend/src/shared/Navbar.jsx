@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { MessageCircle, SquarePlus, Bell } from 'lucide-react'
-import { usePosts } from '../features/posts/usePosts'
-import { getDemoNotifications } from '../services/demoFeatures'
+import { useAuth } from '../features/auth/AuthContext'
+import { useNotifications } from '../features/notifications/useNotifications'
 import UserMenu from './UserMenu'
 
 const iconButtonClass = 'hidden h-10 w-10 items-center justify-center rounded-full hover:bg-surface-hover sm:flex'
@@ -10,8 +10,9 @@ const iconButtonClass = 'hidden h-10 w-10 items-center justify-center rounded-fu
 function Navbar() {
   const [query, setQuery] = useState('')
   const navigate = useNavigate()
-  const { user, account } = usePosts()
-  const unreadCount = getDemoNotifications(account, user).filter(({ read }) => !read).length
+  const { user } = useAuth()
+  const { notifications } = useNotifications()
+  const unreadCount = notifications.filter(({ read }) => !read).length
 
   function handleSearch(e) {
     e.preventDefault()
