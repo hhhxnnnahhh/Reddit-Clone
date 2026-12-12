@@ -2,6 +2,7 @@ const express = require('express');
 const { Post } = require('../models/Post');
 const { Vote } = require('../models/Vote');
 const { Comment } = require('../models/Comment');
+const { Message } = require('../models/Message');
 const { requireAuth } = require('../middleware/requireAuth');
 
 const router = express.Router();
@@ -26,7 +27,7 @@ router.get('/', async (req, res, next) => {
     const myPostIds = myPosts.map((post) => post._id);
     const myCommentIds = await Comment.find({ authorId: me }).distinct('_id');
 
-    const [upvotes, comments, replies] = await Promise.all([
+    const [upvotes, comments, replies, messages] = await Promise.all([
       Vote.find({ postId: { $in: myPostIds }, userId: { $ne: me }, value: 1 })
         .populate('userId', 'username')
         .lean(),
@@ -36,6 +37,8 @@ router.get('/', async (req, res, next) => {
       Comment.find({ parentCommentId: { $in: myCommentIds }, authorId: { $ne: me }, isDeleted: false, isRemoved: false })
         .populate('authorId', 'username')
         .lean(),
+      Message.find({ recipientId: me }).select('authorId createdAt')
+        .sort({ _id: -1 }).limit(50).populate('authorId', 'username').lean(),
     ]);
 
     // Find a post by id quickly, so each notification can show the post title and community.
@@ -76,6 +79,19 @@ router.get('/', async (req, res, next) => {
         community: '',
         link: `/post/${reply.postId}`,
         createdAt: reply.createdAt,
+      });
+    }
+
+    for (const message of messages) {
+      const sender = message.authorId?.username;
+      if (!sender) continue;
+      notifications.push({
+        id: `message-${message._id}`,
+        type: 'message',
+        text: `New message from u/${sender}`,
+        community: '',
+        link: `/chat?with=${encodeURIComponent(sender)}`,
+        createdAt: message.createdAt,
       });
     }
 

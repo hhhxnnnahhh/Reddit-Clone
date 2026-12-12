@@ -43,6 +43,13 @@ User object used in every response: `{ "id": "string (MongoDB id)", "username": 
 - `PUT /api/posts/:postId/preferences/saved` or `/preferences/hidden` enables that preference for the signed-in account. `DELETE` on the same path disables it. The response is `{ postId, saved }` or `{ postId, hidden }`.
 - Repeating the same request has the same effect. Saving and hiding are independent.
 
+### Chat and custom feeds
+
+- `GET /api/chat` returns the signed-in user's recent conversations and the usernames of available recipients. `GET /api/chat/:recipientId` returns up to 50 messages between the signed-in user and the recipient. Use the returned `nextBefore` as `?before=` to read older messages.
+- `POST /api/chat/:recipientId` accepts `{ text, clientId }`. The text limit is 1,000 characters. Reuse the same `clientId` when retrying a send to avoid duplicate messages.
+- `GET /api/custom-feeds` lists the signed-in user's feeds. `POST /api/custom-feeds` and `PATCH /api/custom-feeds/:feedId` accept `{ name, communityIds }`. `DELETE /api/custom-feeds/:feedId` removes the user's feed.
+- Add `customFeedId` to `GET /api/posts` to list posts from the communities in that feed. The owner can use the normal sort, time range, flair, and pagination options.
+
 ### POST /api/auth/login
 
 - **Used by:** Login page

@@ -46,6 +46,8 @@ const reportRoutes = require('./routes/reports');
 const modDashboardRoutes = require('./routes/modDashboard');
 
 const chatbotRoutes = require('./src/routes/chatbot');
+const chatRoutes = require('./routes/chat');
+const customFeedRoutes = require('./routes/customFeeds');
 
 app.use('/api/search', searchRoutes);
 app.use('/api/drafts', draftRoutes);
@@ -66,6 +68,8 @@ app.use('/api/communities', communitiesRoutes);
 app.use('/api/memberships', membershipsRouter);
 
 app.use('/api/chatbot', chatbotRoutes);
+app.use('/api/chat', chatRoutes);
+app.use('/api/custom-feeds', customFeedRoutes);
 
 // Static uploads
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
