@@ -25,7 +25,7 @@ User object used in every response: `{ "id": number, "username": "string", "emai
 
 ### Post feed and details
 
-- `GET /api/posts` lists visible posts. Pass `sort=new|top`, `page` (1–10000), `limit` (1–50), and optionally `communityId`. Defaults are `new`, page 1, and 10 results. It returns `{ posts, pagination: { page, limit, total, totalPages } }`. Top sorts by upvotes, then newest. Both orders break ties by post ID.
+- `GET /api/posts` lists visible posts. Pass `sort=new|top|hot`, `page` (1–10000), `limit` (1–50), and optionally `communityId` or an exact `flair`. Defaults are `new`, page 1, and 10 results. It returns `{ posts, pagination: { page, limit, total, totalPages } }`. Top ranks by upvotes and accepts `period=all|day|week|month|year`. Hot weighs recent upvotes more heavily. Use `topic=News` to list posts from communities tagged News.
 - Pass `list=saved` or `list=hidden` with an access token to see that account's list. The regular feed excludes posts hidden by the signed-in account. The other accounts can still see them.
 - `GET /api/posts/communities` returns `{ communities: [{ id, name, title }] }` for the editor's community picker.
 - `GET /api/posts/:postId` returns `{ post }`. A post includes its author and community, content, vote counts, and the current user's `saved`, `hidden`, and `userVote` fields.
@@ -33,7 +33,9 @@ User object used in every response: `{ "id": number, "username": "string", "emai
 ### Create, edit, and delete posts
 
 - `POST /api/posts` takes a required `title` (max 300 characters), optional `content` (max 10000 characters), and either `communityId` or `community` (such as `r/webdev`). It returns `201` and `{ post }`.
-- `PATCH /api/posts/:postId` takes `title`, `content`, or both. `DELETE /api/posts/:postId` marks the post removed. Only the author can use these two endpoints. Both return `200` and `{ post }` on success.
+- Set `type` to `text` (default), `link`, `image`, `poll`, or `repost`. Optional `flair` accepts Discussion, Question, Showcase, Help, or News. Link posts require an HTTP(S) `linkUrl`. Image posts require a base64 `imageData` data URL for a JPG, PNG, or WebP up to 2 MiB, and accept `imageAlt`. Polls require 2–6 distinct `pollOptions`. Reposts require an `originalPostId`.
+- `PATCH /api/posts/:postId` edits the title, body, flair, or the existing post type's link or image. `DELETE /api/posts/:postId` marks the post removed. Only the author can use these two endpoints. Both return `200` and `{ post }` on success.
+- `GET /api/posts/:postId/image` returns image bytes. `POST /api/posts/:postId/poll` takes an authenticated voter's zero-based `{ option }` and returns their selection and aggregate results. Repeating the same vote is safe. A different vote from the same account returns `409`.
 - Errors include `400` for invalid input, `401` without authentication, `403` for another author's post, and `404` for a missing community or post.
 
 ### Save and hide posts

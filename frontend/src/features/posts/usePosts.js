@@ -52,12 +52,16 @@ export function usePosts() {
   }
 }
 
-export function usePostListQuery(defaultSort = 'new') {
+export function usePostListQuery(defaultSort = 'new', enhanced = false) {
   const [params, setParams] = useSearchParams()
   const requestedSort = params.get('sort')
-  const sort = ['new', 'top'].includes(requestedSort) ? requestedSort : defaultSort
+  const sort = (enhanced ? ['new', 'top', 'hot'] : ['new', 'top']).includes(requestedSort) ? requestedSort : defaultSort
   const requestedPage = Number(params.get('page'))
   const page = Number.isSafeInteger(requestedPage) ? Math.min(10000, Math.max(1, requestedPage)) : 1
+  const requestedPeriod = params.get('period')
+  const period = ['day', 'week', 'month', 'year'].includes(requestedPeriod) ? requestedPeriod : 'all'
+  const flair = params.get('flair') || ''
+  const compact = params.get('view') === 'compact'
 
   function changePage(nextPage, nextSort = sort) {
     const next = new URLSearchParams(params)
@@ -67,5 +71,12 @@ export function usePostListQuery(defaultSort = 'new') {
     if (nextPage > 1) next.set('page', String(nextPage))
     setParams(next)
   }
-  return { page, sort, changePage }
+  function setFilter(name, value) {
+    const next = new URLSearchParams(params)
+    if (value) next.set(name, value)
+    else next.delete(name)
+    if (name !== 'view') next.delete('page')
+    setParams(next)
+  }
+  return { page, sort, changePage, period, flair, compact, setFilter }
 }
