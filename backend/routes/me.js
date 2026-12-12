@@ -3,6 +3,9 @@ const multer = require('multer');
 const { publicUser } = require('../models/User');
 const { Vote } = require('../models/Vote');
 const { Post } = require('../models/Post');
+const { Comment } = require('../models/Comment');
+const { CommentVote } = require('../models/CommentVote');
+const { Membership } = require('../models/Membership');
 const { requireAuth } = require('../middleware/requireAuth');
 
 const router = express.Router();
@@ -68,6 +71,83 @@ router.post('/avatar', (req, res) => {
     await req.user.save();
     res.json({ user: publicUser(req.user) });
   });
+});
+
+// GET /api/me/stats
+// Karma and the numbers the trophies need, all counted from the database.
+router.get('/stats', async (req, res, next) => {
+  try {
+    const me = req.user._id;
+    const [myPosts, myCommentIds, joinedCount, savedCount] = await Promise.all([
+      Post.find({ authorId: me, isRemoved: false }).select('upvotes downvotes').lean(),
+      Comment.find({ authorId: me, isDeleted: false, isRemoved: false }).distinct('_id'),
+      Membership.countDocuments({ userId: me }),
+      Post.countDocuments({ savedBy: me, isRemoved: false }),
+    ]);
+    const commentCount = myCommentIds.length;
+
+    // Post karma = upvotes minus downvotes on all my posts.
+    let postKarma = 0;
+    let bestPostScore = 0;
+    for (const post of myPosts) {
+      postKarma += post.upvotes - post.downvotes;
+      bestPostScore = Math.max(bestPostScore, post.upvotes);
+    }
+    // Comment karma = all votes (+1 / -1) on my comments, except my own votes.
+    const commentVotes = await CommentVote.find({ commentId: { $in: myCommentIds }, userId: { $ne: me } }).select('value').lean();
+    let commentKarma = 0;
+    for (const vote of commentVotes) commentKarma += vote.value;
+
+    res.json({
+      stats: {
+        postKarma,
+        commentKarma,
+        karma: postKarma + commentKarma,
+        postCount: myPosts.length,
+        commentCount,
+        joinedCount,
+        savedCount,
+        bestPostScore,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/me/ad-draft
+router.get('/ad-draft', (req, res) => {
+  res.json({ adDraft: req.user.adDraft || null });
+});
+
+// PUT /api/me/ad-draft
+router.put('/ad-draft', async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const headline = String(body.headline ?? '').trim();
+    const copy = String(body.copy ?? '').trim();
+    const destination = String(body.destination ?? '').trim();
+
+    const errors = {};
+    if (!headline || headline.length > 100) {
+      errors.headline = 'Headline must be 1 to 100 characters';
+    }
+    if (!copy || copy.length > 500) {
+      errors.copy = 'Ad text must be 1 to 500 characters';
+    }
+    if (!/^https?:\/\/\S+\.\S+/.test(destination)) {
+      errors.destination = 'Use a link that starts with http:// or https://';
+    }
+    if (Object.keys(errors).length > 0) {
+      return res.status(400).json({ message: 'Could not save ad draft', errors });
+    }
+
+    req.user.adDraft = { headline, copy, destination };
+    await req.user.save();
+    res.json({ adDraft: req.user.adDraft });
+  } catch (err) {
+    next(err);
+  }
 });
 
 async function listVotedPosts(req, res, voteValue, next) {

@@ -1,33 +1,48 @@
-import { useState } from 'react'
-import { usePosts } from '../features/posts/usePosts'
-import { saveAdDraft } from '../services/demoFeatures'
+import { useEffect, useState } from 'react'
+import api from '../shared/api'
 
 const fieldClass = 'mt-1 block w-full rounded-lg border border-border bg-page px-3 py-2 text-sm'
+const emptyDraft = { headline: '', copy: '', destination: '' }
 
 export default function AdDraftPage() {
-  const { user, account } = usePosts()
-  const [fields, setFields] = useState(account.adDraft ?? { headline: '', copy: '', destination: '' })
+  const [fields, setFields] = useState(emptyDraft)
   const [status, setStatus] = useState(null)
+
+  // Load the saved draft from the database when the page opens.
+  useEffect(() => {
+    async function loadDraft() {
+      try {
+        const res = await api.get('/me/ad-draft')
+        if (res.data.adDraft) setFields(res.data.adDraft)
+      } catch {
+        setStatus({ message: 'Could not load your ad draft.', error: true })
+      }
+    }
+    loadDraft()
+  }, [])
 
   function change(event) {
     setFields({ ...fields, [event.target.name]: event.target.value })
     setStatus(null)
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
     try {
-      saveAdDraft(user, fields)
+      await api.put('/me/ad-draft', fields)
       setStatus({ message: 'Ad draft saved.' })
     } catch (err) {
-      setStatus({ message: err.message, error: true })
+      // Show the first field error from the backend, or a general message.
+      const errors = err.response?.data?.errors
+      const message = errors ? Object.values(errors)[0] : 'Could not save ad draft.'
+      setStatus({ message, error: true })
     }
   }
 
   return (
     <section className="space-y-4">
       <h1 className="text-2xl font-bold">Ad draft</h1>
-      <p className="text-sm text-muted">Create a demo ad preview and save it as a draft in this browser.</p>
+      <p className="text-sm text-muted">Create a demo ad preview and save it as a draft on your account.</p>
       <form onSubmit={submit} className="space-y-3 rounded-xl border border-border bg-surface p-4">
         <label className="block text-sm font-semibold">
           Headline

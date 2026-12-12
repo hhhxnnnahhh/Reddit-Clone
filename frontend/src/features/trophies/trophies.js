@@ -1,7 +1,6 @@
 import { Sparkles, FileText, MessageSquare, Users, Bookmark, Flame, Award, Trophy } from 'lucide-react'
-import { usePosts } from '../posts/usePosts'
-import { postAccountId } from '../../services/postStore'
-import { calculateKarma } from '../../shared/karma'
+import { useAuth } from '../auth/AuthContext'
+import { useMyStats } from '../../shared/useMyStats'
 
 // Each trophy has a rule: a function that looks at the user's stats and says if it is earned.
 const trophyList = [
@@ -15,23 +14,13 @@ const trophyList = [
   { id: 'karma-100', name: '100 Karma Club', description: 'Reach 100 karma.', icon: Trophy, earned: (s) => s.karma >= 100 },
 ]
 
-// Returns every trophy with an "earned" true/false. It updates by itself when the data changes.
+// Returns every trophy with an "earned" true/false, using the stats from the database.
+// Returns an empty list until the stats are loaded.
 export function useTrophies() {
-  const { posts, comments, account, user } = usePosts()
-  const accountId = postAccountId(user)
+  const { user } = useAuth()
+  const stats = useMyStats()
+  if (!stats) return []
 
-  const myPosts = posts.filter((post) => post.authorId === accountId)
-  const myComments = comments.filter((comment) => !comment.isDeleted && comment.author?._id === accountId)
-
-  const stats = {
-    loggedIn: Boolean(user),
-    postCount: myPosts.length,
-    commentCount: myComments.length,
-    joinedCount: account.joined.length,
-    savedCount: account.saved.length,
-    bestPostScore: Math.max(0, ...myPosts.map((post) => post.upvotes ?? 0)),
-    karma: calculateKarma(posts, comments, accountId).total,
-  }
-
-  return trophyList.map(({ earned, ...trophy }) => ({ ...trophy, earned: earned(stats) }))
+  const allStats = { ...stats, loggedIn: Boolean(user) }
+  return trophyList.map(({ earned, ...trophy }) => ({ ...trophy, earned: earned(allStats) }))
 }

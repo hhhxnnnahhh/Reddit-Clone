@@ -1,6 +1,5 @@
 import api from '../shared/api'
 
-export const livePostsEnabled = import.meta.env.VITE_USE_MOCKS === 'false'
 export const postFlairs = ['Discussion', 'Question', 'Showcase', 'Help', 'News']
 
 export function livePost(post) {

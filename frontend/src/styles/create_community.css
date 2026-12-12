@@ -355,3 +355,71 @@
               border-color 0.3s ease,
               box-shadow 0.3s ease;
 }
+
+.community-popup-close {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--popup-bg);
+  color: var(--popup-text);
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.community-popup-close:hover {
+  background: var(--popup-topic-btn-hover);
+}
+
+.community-image-choices {
+  min-width: 0;
+  margin: 0 0 16px;
+}
+
+.community-image-choices legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.community-image-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.community-image-presets button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 5px;
+  border: 1px solid var(--popup-border);
+  border-radius: 6px;
+  background: var(--popup-topic-btn-bg);
+  color: var(--popup-topic-btn-text);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.community-image-presets button[aria-pressed="true"] {
+  outline: 2px solid var(--popup-btn-primary);
+  outline-offset: -2px;
+}
+
+.community-image-presets img {
+  width: 100%;
+  height: 26px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.community-image-presets .avatar {
+  width: 26px;
+  border-radius: 50%;
+}

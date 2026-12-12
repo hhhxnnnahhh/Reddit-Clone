@@ -6,23 +6,14 @@ import { ThemeProvider } from './shared/ThemeContext'
 import { AuthProvider } from './features/auth/AuthContext'
 import './index.css'
 
-async function startApp() {
-  if (import.meta.env.VITE_USE_MOCKS !== 'false') {
-    const { worker } = await import('./mocks/browser')
-    await worker.start({ onUnhandledRequest: 'bypass' })
-  }
-
-  createRoot(document.getElementById('root')).render(
-    <StrictMode>
-      <BrowserRouter>
-        <ThemeProvider>
-          <AuthProvider>
-            <App />
-          </AuthProvider>
-        </ThemeProvider>
-      </BrowserRouter>
-    </StrictMode>
-  )
-}
-
-startApp()
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <BrowserRouter>
+      <ThemeProvider>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </ThemeProvider>
+    </BrowserRouter>
+  </StrictMode>
+)

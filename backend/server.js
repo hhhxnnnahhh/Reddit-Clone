@@ -12,8 +12,6 @@ const { Server } = require('socket.io');
 dotenv.config();
 
 const connectDB = require('./db');
-connectDB();
-
 const app = express();
 const PORT = process.env.PORT || 5001;
 
@@ -36,6 +34,7 @@ const searchRoutes = require('./routes/search');
 const draftRoutes = require('./routes/drafts');
 const authRoutes = require('./routes/auth');
 const meRoutes = require('./routes/me');
+const notificationRoutes = require('./routes/notifications');
 const communityPostsRoutes = require('./routes/communityPosts');
 const postRoutes = require('./routes/posts');
 const commentRoutes = require('./routes/commentRoutes');
@@ -53,6 +52,7 @@ app.use('/api/me/history', historyRoutes);
 app.use('/api/users/history', historyRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/me', meRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.use('/api/communities', communityPostsRoutes);
 app.use('/api/posts', postRoutes);
 app.use('/api/comments', commentRoutes);
@@ -118,6 +118,13 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+connectDB()
+  .then(() => {
+    server.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('Database connection failed:', err.message);
+    process.exit(1);
+  });

@@ -7,7 +7,7 @@ const topics = ['All', 'Technology', 'Gaming', 'Art', 'Music', 'Movies', 'Coding
 
 export default function Explore() {
   const [activeTopic, setActiveTopic] = useState('All')
-  const { communities, user, account, loading, error } = useCommunities()
+  const { communities, user, loading, error } = useCommunities()
   const visible = communities.filter(({ topics }) => activeTopic === 'All' || topics?.includes(activeTopic))
 
   return (
@@ -25,7 +25,7 @@ export default function Explore() {
         ))}
       </div>
       <div className="space-y-3">
-        {visible.map((community) => <CommunityCard key={community.id} community={community} user={user} account={account} />)}
+        {visible.map((community) => <CommunityCard key={community.id} community={community} user={user} />)}
         {loading && <p role="status">Loading communities...</p>}
         {error && <p role="alert">{error}</p>}
         {!loading && !error && !visible.length && <p className="rounded-xl border border-border p-4 text-muted">No communities found for {activeTopic}.</p>}
