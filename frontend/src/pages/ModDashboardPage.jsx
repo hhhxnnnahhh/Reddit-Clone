@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
   Ban,
+  BarChart3,
   Check,
   EyeOff,
   FileText,
@@ -18,6 +19,7 @@ import {
   VolumeX,
 } from 'lucide-react'
 import api from '../shared/api'
+import ModAnalyticsTab from '../components/ModAnalyticsTab'
 
 const cardClass = 'rounded-xl border border-border bg-surface p-4'
 const btnClass =
@@ -36,6 +38,7 @@ const QUEUE_TABS = [
 
 const SECTIONS = [
   { id: 'queue', label: 'Mod Queue', icon: Shield },
+  { id: 'analytics', label: 'Analytics & Health', icon: BarChart3 },
   { id: 'users', label: 'User Management', icon: Users },
   { id: 'rules', label: 'Rules & Removal Reasons', icon: FileText },
   { id: 'flairs', label: 'Post & User Flairs', icon: Tag },
@@ -511,6 +514,9 @@ export default function ModDashboardPage() {
           </div>
         </div>
       )}
+
+      {/* 1.5 ANALYTICS & COMMUNITY HEALTH */}
+      {section === 'analytics' && <ModAnalyticsTab communityName={name} />}
 
       {/* 2. USER MANAGEMENT */}
       {section === 'users' && (
