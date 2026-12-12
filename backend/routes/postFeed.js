@@ -4,6 +4,7 @@ const { Post, postTypes, postFlairs } = require('../models/Post');
 const { Community } = require('../models/Community');
 const { User } = require('../models/User');
 const { Vote } = require('../models/Vote');
+const { CustomFeed } = require('../models/CustomFeed');
 const { optionalAuth, requireAuth } = require('../middleware/requireAuth');
 const { findCommunityByName } = require('../middleware/requireModerator');
 
@@ -161,16 +162,17 @@ function readPostFields(body, partial = false) {
 }
 
 router.get('/', optionalAuth, async (req, res) => {
-  const { sort = 'new', list = 'feed', communityId, flair, period = 'all', topic } = req.query;
+  const { sort = 'new', list = 'feed', communityId, flair, period = 'all', topic, customFeedId } = req.query;
   const page = pageNumber(req.query.page, 1, 10000);
   const limit = pageNumber(req.query.limit, 10, 50);
   if (!['new', 'top', 'hot'].includes(sort) || !['feed', 'saved', 'hidden'].includes(list) ||
       (flair !== undefined && !postFlairs.includes(flair)) || (period !== 'all' && !timeRanges.has(period)) ||
       (topic !== undefined && topic !== 'News') ||
+      (customFeedId !== undefined && (!isObjectIdOrHexString(customFeedId) || communityId || topic || list !== 'feed')) ||
       !page || !limit || (communityId !== undefined && !isObjectIdOrHexString(communityId))) {
     return res.status(400).json({ message: 'Invalid sort, list, community ID, or pagination.' });
   }
-  if (list !== 'feed' && !req.user) {
+  if ((list !== 'feed' || customFeedId) && !req.user) {
     return res.status(401).json({ message: 'Not logged in' });
   }
 
@@ -182,6 +184,12 @@ router.get('/', optionalAuth, async (req, res) => {
   if (communityId) {
     const id = new Types.ObjectId(communityId);
     filter.$or = [{ communityId: id }, { communityId: { $exists: false }, community: id }];
+  }
+  if (customFeedId) {
+    const feed = await CustomFeed.findOne({ _id: customFeedId, userId: req.user._id }).select('communityIds').lean();
+    if (!feed) return res.status(404).json({ message: 'Feed not found.' });
+    const ids = feed.communityIds;
+    filter.$or = [{ communityId: { $in: ids } }, { communityId: { $exists: false }, community: { $in: ids } }];
   }
   if (topic) {
     const ids = (await Community.find({ topics: topic }).select('_id').lean()).map(({ _id }) => _id);
