@@ -56,16 +56,23 @@ export default function CommentSection({ postId, isModerator, isLocked = false }
         {commentCount} Comment{commentCount !== 1 ? 's' : ''}
       </h3>
 
-      {isLocked ? (
+      {isLocked && !isModerator ? (
         <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-medium text-amber-700 dark:text-amber-400">
-          Comments are locked on this post by a moderator. New comments cannot be posted.
+          Comments are locked by the moderators of this community.
         </p>
       ) : user ? (
-        <CommentForm
-          onSubmit={handleCreateComment}
-          placeholder="What are your thoughts?"
-          submitLabel="Comment"
-        />
+        <>
+          {isLocked && isModerator && (
+            <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs font-medium text-amber-700 dark:text-amber-400">
+              Comments are locked for regular members. As a moderator, you can still reply.
+            </p>
+          )}
+          <CommentForm
+            onSubmit={handleCreateComment}
+            placeholder="What are your thoughts?"
+            submitLabel="Comment"
+          />
+        </>
       ) : (
         <p className="py-8 text-center text-sm text-muted">
           <Link to="/login" className="text-link hover:underline">
@@ -104,6 +111,7 @@ export default function CommentSection({ postId, isModerator, isLocked = false }
               comment={comment}
               currentUser={user}
               isModerator={isModerator}
+              isLocked={isLocked}
               allComments={comments}
               postId={postId}
               onCommentsChanged={loadComments}

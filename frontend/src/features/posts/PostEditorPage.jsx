@@ -4,6 +4,7 @@ import { createDraft, deleteDraft, getDrafts, updateDraft } from '../../services
 import { editLivePost, postApiError, postFlairs, postImageUrl, publishLivePost } from '../../services/postApi'
 import { useAuth } from '../auth/AuthContext'
 import { usePostApi } from './usePostApi'
+import api from '../../shared/api'
 
 const inputClass = 'w-full rounded-lg border border-border bg-page px-3 py-2 text-text focus:outline-2 focus:outline-link'
 const secondaryClass = 'inline-flex min-h-10 items-center rounded-lg border border-border px-4 text-sm font-semibold hover:bg-surface-hover'
@@ -24,8 +25,31 @@ function PostEditor({ post, draft, original, communities, selectedCommunity }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [readingImage, setReadingImage] = useState(false)
+  const [communityDetails, setCommunityDetails] = useState(null)
+  const [rulesLoading, setRulesLoading] = useState(false)
   const navigate = useNavigate()
   const cancelUrl = post ? '/post/' + post.id : draft ? '/drafts' : '/'
+
+  useEffect(() => {
+    const slug = fields.community?.trim()
+    if (!slug) {
+      setCommunityDetails(null)
+      return
+    }
+    let active = true
+    setRulesLoading(true)
+    api.get(`/communities/${encodeURIComponent(slug)}`)
+      .then(({ data }) => {
+        if (active) setCommunityDetails(data)
+      })
+      .catch(() => {
+        if (active) setCommunityDetails(null)
+      })
+      .finally(() => {
+        if (active) setRulesLoading(false)
+      })
+    return () => { active = false }
+  }, [fields.community])
 
   function change(event) {
     const { name, value } = event.target
@@ -115,7 +139,8 @@ function PostEditor({ post, draft, original, communities, selectedCommunity }) {
         <h1 className="text-2xl font-bold tracking-tight">{post ? 'Edit post' : draft ? 'Resume draft' : original ? 'Repost' : 'Create a post'}</h1>
         {!post && !original && <Link to="/drafts" className={secondaryClass}>Drafts</Link>}
       </div>
-      <form onSubmit={submit} className="space-y-5 rounded-xl border border-border bg-surface p-4 sm:p-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <form onSubmit={submit} className="space-y-5 rounded-xl border border-border bg-surface p-4 sm:p-6">
         <div className="space-y-2">
           <label htmlFor="post-community" className="block text-sm font-semibold">Community</label>
           {post ? <input id="post-community" className={inputClass} value={fields.community ? 'r/' + fields.community : ''} readOnly /> : (
@@ -190,6 +215,34 @@ function PostEditor({ post, draft, original, communities, selectedCommunity }) {
           </button>
         </div>
       </form>
+
+        <aside className="h-fit rounded-xl border border-border bg-surface p-4 space-y-3" aria-label="Community Rules">
+          <h2 className="text-sm font-bold">
+            {fields.community ? `r/${fields.community} Rules` : 'Community Rules'}
+          </h2>
+          {!fields.community ? (
+            <p className="text-xs text-muted">Select a community to view its posting rules.</p>
+          ) : rulesLoading ? (
+            <p className="text-xs text-muted">Loading rules...</p>
+          ) : communityDetails?.rules?.length ? (
+            <ol className="space-y-2.5 text-xs">
+              {communityDetails.rules.map((rule, index) => (
+                <li key={index} className="rounded-lg border border-border bg-page p-2.5">
+                  <p className="font-semibold text-text">{index + 1}. {rule.title}</p>
+                  {rule.description && <p className="mt-1 text-muted">{rule.description}</p>}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-xs text-muted">No specific rules set for r/{fields.community} yet. Please follow standard community guidelines.</p>
+          )}
+          {communityDetails?.requirePostApproval !== false && fields.community && (
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+              Note: Posts in r/{fields.community} require moderator approval before appearing in the public feed.
+            </p>
+          )}
+        </aside>
+      </div>
     </section>
   )
 }

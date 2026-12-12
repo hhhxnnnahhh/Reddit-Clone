@@ -42,6 +42,7 @@ export default function CommentThread({
   comment,
   currentUser,
   isModerator,
+  isLocked = false,
   allComments,
   postId,
   onCommentsChanged,
@@ -226,7 +227,7 @@ export default function CommentThread({
           </div>
 
           {/* Reply */}
-          {(currentUser || requireLogin) && (
+          {(!isLocked || isModerator) && (currentUser || requireLogin) && (
             <button
               type="button"
               className="inline-flex min-h-[30px] items-center justify-center gap-1.5 rounded-full bg-surface-hover px-3 text-xs font-bold text-muted transition-colors hover:bg-border hover:text-primary"
@@ -300,6 +301,7 @@ export default function CommentThread({
               comment={child}
               currentUser={currentUser}
               isModerator={isModerator}
+              isLocked={isLocked}
               allComments={allComments}
               postId={postId}
               onCommentsChanged={onCommentsChanged}

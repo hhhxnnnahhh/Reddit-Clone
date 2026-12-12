@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { usePosts } from "../features/posts/usePosts";
 import { usePostApi } from "../features/posts/usePostApi";
+import { useCommunityRequest } from "../features/communities/useCommunities";
 import { livePost } from "../services/postApi";
 import VoteButton from "../features/posts/VoteButton";
 import CommentSection from "../features/posts/CommentSection";
@@ -78,21 +79,15 @@ export default function PostDetailPage({
     : null;
 
   // Find the community associated with this post
-  const community = storedPost
-    ? communities.find(
-        (item) =>
-          item.name === storedPost.community?.replace(/^r\//, "")
-      )
-    : null;
+  const communityNameSlug = storedPost?.community?.replace(/^r\//, "") || "";
+  const liveCommunityReq = useCommunityRequest(
+    communityNameSlug ? `/communities/${encodeURIComponent(communityNameSlug)}` : null,
+    user?.id
+  );
+  const community = liveCommunityReq.data;
 
   // Check whether the current user is a moderator
-  const viewerId = user
-    ? postAccountId(user)
-    : currentUser?._id;
-
-  const isModerator =
-    Boolean(viewerId) &&
-    community?.moderatorId === viewerId;
+  const isModerator = Boolean(user && community?.isModerator);
 
   const viewedPostId = storedPost?.fromApi ? storedPost.id : null;
   const userId = user?.id;

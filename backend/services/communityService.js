@@ -1,5 +1,6 @@
 const { Community } = require('../models/Community');
 const { Membership } = require('../models/Membership');
+const { Report } = require('../models/Report');
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -19,10 +20,28 @@ async function communityResults(filter, userId) {
   const countById = new Map(counts.map(({ _id, count }) => [String(_id), count]));
   const membershipById = new Map(memberships.map((entry) => [String(entry.communityId), entry]));
 
+  const modCommunityIds = userId
+    ? communities
+        .filter((c) => {
+          const m = membershipById.get(String(c._id));
+          return String(c.createdBy) === String(userId) || m?.role === 'moderator';
+        })
+        .map((c) => c._id)
+    : [];
+
+  const reportCounts = modCommunityIds.length
+    ? await Report.aggregate([
+        { $match: { communityId: { $in: modCommunityIds }, status: 'open' } },
+        { $group: { _id: '$communityId', count: { $sum: 1 } } },
+      ])
+    : [];
+  const reportCountById = new Map(reportCounts.map(({ _id, count }) => [String(_id), count]));
+
   return communities.map((community) => {
     const id = String(community._id);
     const membership = membershipById.get(id);
     const membersCount = countById.get(id) ?? 0;
+    const isModerator = Boolean(userId && (String(community.createdBy) === String(userId) || membership?.role === 'moderator'));
     return {
       ...community,
       id,
@@ -32,7 +51,8 @@ async function communityResults(filter, userId) {
       favorite: membership?.favorite ?? false,
       joinedAt: membership?.joinedAt,
       role: membership?.role,
-      isModerator: Boolean(userId && (String(community.createdBy) === String(userId) || membership?.role === 'moderator')),
+      isModerator,
+      openReportsCount: isModerator ? (reportCountById.get(id) ?? 0) : 0,
     };
   });
 }

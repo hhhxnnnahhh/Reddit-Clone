@@ -27,7 +27,7 @@ const postSchema = new mongoose.Schema(
     downvotes: { type: Number, default: 0 },
     commentsCount: { type: Number, default: 0 },
     isRemoved: { type: Boolean, default: false },
-    status: { type: String, enum: ['active', 'removed', 'spam', 'approved'], default: 'active' },
+    status: { type: String, enum: ['pending', 'active', 'approved', 'removed', 'spam'], default: 'active' },
     isLocked: { type: Boolean, default: false },
     isPinned: { type: Boolean, default: false },
     isNsfw: { type: Boolean, default: false },

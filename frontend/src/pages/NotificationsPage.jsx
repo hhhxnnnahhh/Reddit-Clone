@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUp, MessageSquare, Reply, Bell } from 'lucide-react'
+import { ArrowUp, MessageSquare, Reply, Bell, ShieldAlert } from 'lucide-react'
 import { useNotifications } from '../features/notifications/useNotifications'
 
-const TABS = ['All', 'Upvotes', 'Comments']
+const TABS = ['All', 'Mod Alerts', 'Upvotes', 'Comments']
 
 function notifIcon(type) {
+  if (type === 'mod_report') return <ShieldAlert size={16} className="text-rose-600" />
   if (type === 'upvote') return <ArrowUp size={16} className="text-primary" />
   if (type === 'comment') return <MessageSquare size={16} className="text-link" />
   if (type === 'reply') return <Reply size={16} className="text-link" />
@@ -25,6 +26,11 @@ function NotificationRow({ notif, onRead }) {
         {notifIcon(notif.type)}
       </div>
       <div className="min-w-0 flex-1">
+        {notif.type === 'mod_report' && (
+          <span className="mb-1 inline-block rounded bg-rose-500/15 px-2 py-0.5 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+            Mod Alert
+          </span>
+        )}
         <p className={`text-sm leading-snug ${!notif.read ? 'font-medium text-text' : 'text-muted'}`}>
           {notif.text}
         </p>
@@ -46,6 +52,7 @@ function NotificationsPage() {
   const { notifications, error, markRead } = useNotifications()
 
   const filtered = notifications.filter((n) => {
+    if (activeTab === 'Mod Alerts') return n.type === 'mod_report'
     if (activeTab === 'Upvotes') return n.type === 'upvote'
     if (activeTab === 'Comments') return n.type === 'comment' || n.type === 'reply'
     return true

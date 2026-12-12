@@ -3,6 +3,7 @@ const { Post } = require('../models/Post');
 const { Vote } = require('../models/Vote');
 const { Comment } = require('../models/Comment');
 const { Message } = require('../models/Message');
+const { Notification } = require('../models/Notification');
 const { requireAuth } = require('../middleware/requireAuth');
 
 const router = express.Router();
@@ -27,7 +28,7 @@ router.get('/', async (req, res, next) => {
     const myPostIds = myPosts.map((post) => post._id);
     const myCommentIds = await Comment.find({ authorId: me }).distinct('_id');
 
-    const [upvotes, comments, replies, messages] = await Promise.all([
+    const [upvotes, comments, replies, messages, modNotifications] = await Promise.all([
       Vote.find({ postId: { $in: myPostIds }, userId: { $ne: me }, value: 1 })
         .populate('userId', 'username')
         .lean(),
@@ -39,6 +40,7 @@ router.get('/', async (req, res, next) => {
         .lean(),
       Message.find({ recipientId: me }).select('authorId createdAt')
         .sort({ _id: -1 }).limit(50).populate('authorId', 'username').lean(),
+      Notification.find({ recipientId: me }).sort({ createdAt: -1 }).limit(50).lean(),
     ]);
 
     // Find a post by id quickly, so each notification can show the post title and community.
@@ -95,11 +97,25 @@ router.get('/', async (req, res, next) => {
       });
     }
 
+    for (const n of modNotifications) {
+      notifications.push({
+        id: `mod-${n._id}`,
+        dbId: String(n._id),
+        type: n.type,
+        text: n.message,
+        community: n.communityName ? `r/${n.communityName}` : '',
+        reportReason: n.reportReason || '',
+        link: n.link,
+        createdAt: n.createdAt,
+        _docRead: Boolean(n.read),
+      });
+    }
+
     // Newest first, and only the latest 50.
     notifications.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     const latest = notifications.slice(0, 50).map((item) => ({
       ...item,
-      read: isRead(req.user, item.id, new Date(item.createdAt)),
+      read: Boolean(item._docRead) || isRead(req.user, item.id, new Date(item.createdAt)),
     }));
 
     res.json({ notifications: latest });
@@ -113,7 +129,10 @@ router.post('/read-all', async (req, res, next) => {
   try {
     req.user.notificationsReadAt = new Date();
     req.user.readNotificationIds = [];
-    await req.user.save();
+    await Promise.all([
+      req.user.save(),
+      Notification.updateMany({ recipientId: req.user._id, read: false }, { $set: { read: true } }),
+    ]);
     res.json({ message: 'All notifications marked as read' });
   } catch (err) {
     next(err);
@@ -124,6 +143,10 @@ router.post('/read-all', async (req, res, next) => {
 router.post('/:id/read', async (req, res, next) => {
   try {
     const { id } = req.params;
+    if (id.startsWith('mod-')) {
+      const dbId = id.slice(4);
+      await Notification.updateOne({ _id: dbId, recipientId: req.user._id }, { $set: { read: true } });
+    }
     if (!req.user.readNotificationIds.includes(id)) {
       req.user.readNotificationIds.push(id);
       await req.user.save();

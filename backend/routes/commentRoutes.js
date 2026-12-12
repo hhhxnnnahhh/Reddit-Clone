@@ -3,8 +3,10 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { Comment } = require('../models/Comment');
 const { Post } = require('../models/Post');
+const { Community } = require('../models/Community');
 const { Membership } = require('../models/Membership');
 const { requireAuth, optionalAuth } = require('../middleware/requireAuth');
+const { isCommunityModerator } = require('../middleware/requireModerator');
 const { CommentVote } = require('../models/CommentVote');
 
 const router = express.Router();
@@ -156,7 +158,11 @@ router.post('/post/:postId', requireAuth, async (req, res, next) => {
     }
 
     if (post.isLocked) {
-      return res.status(403).json({ message: 'Comments are locked on this post.' });
+      const comm = await Community.findById(post.communityId ?? post.community).lean();
+      const isMod = comm ? await isCommunityModerator(req.user._id, comm) : false;
+      if (!isMod) {
+        return res.status(403).json({ message: 'Comments are locked on this post.' });
+      }
     }
 
     const membership = await Membership.findOne({ communityId: post.communityId ?? post.community, userId: req.user._id }).lean();

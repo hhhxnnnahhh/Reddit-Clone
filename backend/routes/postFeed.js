@@ -9,10 +9,10 @@ const { Report } = require('../models/Report');
 const { ModLog } = require('../models/ModLog');
 const { CustomFeed } = require('../models/CustomFeed');
 const { optionalAuth, requireAuth } = require('../middleware/requireAuth');
-const { findCommunityByName } = require('../middleware/requireModerator');
+const { findCommunityByName, isCommunityModerator } = require('../middleware/requireModerator');
 
 const router = Router();
-const activePost = { isRemoved: { $ne: true } };
+const activePost = { isRemoved: { $ne: true }, status: { $nin: ['pending', 'removed', 'spam'] } };
 const preferenceFields = new Map([['saved', 'savedBy'], ['hidden', 'hiddenBy']]);
 const timeRanges = new Map([['day', 1], ['week', 7], ['month', 30], ['year', 365]]);
 const imageSignatures = {
@@ -299,6 +299,8 @@ router.post('/', requireAuth, async (req, res) => {
 
   const autoRemove = Boolean(filterReason && filters.action === 'remove');
   const autoFlag = Boolean(filterReason && filters.action !== 'remove');
+  const isMod = await isCommunityModerator(req.user._id, selected);
+  const needsApproval = !isMod && selected.requirePostApproval !== false && !autoRemove;
 
   const post = await Post.create({
     ...fields,
@@ -306,6 +308,7 @@ router.post('/', requireAuth, async (req, res) => {
     communityId: selected._id,
     communityName: selected.name,
     ...(autoRemove ? { status: 'removed', isRemoved: true, removalReason: filterReason, removedAt: new Date() } : {}),
+    ...(!autoRemove && needsApproval ? { status: 'pending' } : {}),
     ...(autoFlag ? { autoFlagged: true, autoFlagReason: filterReason } : {}),
   });
 
@@ -370,8 +373,21 @@ router.post('/:postId/poll', requireAuth, async (req, res) => {
 });
 
 router.get('/:postId', optionalAuth, async (req, res) => {
-  const post = await Post.findOne({ _id: req.params.postId, ...activePost }).select('+pollVotes').lean();
+  const post = await Post.findOne({ _id: req.params.postId, isRemoved: { $ne: true } }).select('+pollVotes').lean();
   if (!post) return res.status(404).json({ message: 'Post not found' });
+
+  if (post.status === 'pending') {
+    const postAuthorId = String(post.authorId ?? post.author ?? '');
+    const isAuthor = req.user && String(req.user._id) === postAuthorId;
+    let isMod = false;
+    if (req.user && !isAuthor) {
+      const comm = await Community.findById(post.communityId ?? post.community).lean();
+      if (comm) isMod = await isCommunityModerator(req.user._id, comm);
+    }
+    if (!isAuthor && !isMod) {
+      return res.status(404).json({ message: 'Post not found' });
+    }
+  }
 
   const actor = req.user ? { userId: req.user._id, postId: post._id } : null;
   const [author, community, vote] = await Promise.all([

@@ -60,10 +60,10 @@ async function buildAuthorMetaMap(communityId, authorIds) {
   return result;
 }
 
-// GET /api/communities/:name/mod/queue?tab=reported|removed|edited|unmoderated
+// GET /api/communities/:name/mod/queue?tab=reported|removed|edited|unmoderated|pending
 router.get('/queue', async (req, res, next) => {
   try {
-    const tab = ['reported', 'removed', 'edited', 'unmoderated'].includes(req.query.tab)
+    const tab = ['reported', 'removed', 'edited', 'unmoderated', 'pending'].includes(req.query.tab)
       ? req.query.tab
       : 'reported';
     const communityId = req.community._id;
@@ -123,25 +123,30 @@ router.get('/queue', async (req, res, next) => {
           .lean(),
       ]);
     } else {
-      // unmoderated: active posts/comments not yet explicitly approved or removed
+      // unmoderated / pending: pending or active posts/comments not yet approved or removed
+      const postStatusFilter = tab === 'pending'
+        ? { status: 'pending' }
+        : { $or: [{ status: 'pending' }, { status: 'active' }, { status: { $exists: false } }] };
       [posts, comments] = await Promise.all([
         Post.find({
           communityId,
           isRemoved: { $ne: true },
-          $or: [{ status: 'active' }, { status: { $exists: false } }],
+          ...postStatusFilter,
         })
           .sort({ createdAt: -1 })
           .limit(50)
           .lean(),
-        Comment.find({
-          postId: { $in: communityPostIds },
-          isRemoved: { $ne: true },
-          isDeleted: { $ne: true },
-          $or: [{ status: 'active' }, { status: { $exists: false } }],
-        })
-          .sort({ createdAt: -1 })
-          .limit(50)
-          .lean(),
+        tab === 'pending'
+          ? []
+          : Comment.find({
+              postId: { $in: communityPostIds },
+              isRemoved: { $ne: true },
+              isDeleted: { $ne: true },
+              $or: [{ status: 'active' }, { status: { $exists: false } }],
+            })
+              .sort({ createdAt: -1 })
+              .limit(50)
+              .lean(),
       ]);
     }
 
@@ -202,7 +207,19 @@ router.get('/queue', async (req, res, next) => {
       }),
     ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
-    res.json({ tab, items: queueItems });
+    const [openReportsCount, pendingPostsCount] = await Promise.all([
+      Report.countDocuments({ communityId, status: 'open' }),
+      Post.countDocuments({ communityId, isRemoved: { $ne: true }, status: 'pending' }),
+    ]);
+
+    res.json({
+      tab,
+      items: queueItems,
+      counts: {
+        reported: openReportsCount,
+        pending: pendingPostsCount,
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -487,6 +504,7 @@ router.post('/users/:userId/action', async (req, res, next) => {
 // GET & PATCH /api/communities/:name/mod/settings
 router.get('/settings', (req, res) => {
   res.json({
+    requirePostApproval: req.community.requirePostApproval !== false,
     rules: req.community.rules || [],
     removalReasons: req.community.removalReasons || [],
     postFlairs: req.community.postFlairs || [],
@@ -504,7 +522,7 @@ router.patch('/settings', async (req, res, next) => {
   try {
     const updates = {};
     const changed = [];
-    for (const key of ['rules', 'removalReasons', 'postFlairs', 'userFlairs', 'safetyFilters']) {
+    for (const key of ['requirePostApproval', 'rules', 'removalReasons', 'postFlairs', 'userFlairs', 'safetyFilters']) {
       if (req.body?.[key] !== undefined) {
         updates[key] = req.body[key];
         changed.push(key);
@@ -529,6 +547,7 @@ router.patch('/settings', async (req, res, next) => {
     }
 
     res.json({
+      requirePostApproval: updated.requirePostApproval !== false,
       rules: updated.rules || [],
       removalReasons: updated.removalReasons || [],
       postFlairs: updated.postFlairs || [],

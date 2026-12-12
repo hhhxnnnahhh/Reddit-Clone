@@ -11,6 +11,7 @@ const communitySchema = new mongoose.Schema({
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   topics: [{ type: String }],
   membersCount: { type: Number, default: 0 },
+  requirePostApproval: { type: Boolean, default: true },
   rules: [
     {
       title: { type: String, required: true, trim: true },

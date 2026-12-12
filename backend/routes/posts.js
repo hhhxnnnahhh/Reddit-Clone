@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const { Post } = require('../models/Post');
 const { Vote } = require('../models/Vote');
 const { requireAuth, optionalAuth } = require('../middleware/requireAuth');
+const { createReportAndNotify } = require('./reports');
 const feedRoutes = require('./postFeed');
 
 const router = express.Router();
@@ -87,6 +88,23 @@ router.post('/:postId/vote', requireAuth, async (req, res, next) => {
       downvotes: post.downvotes,
       userVote: value,
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/posts/:postId/report
+router.post('/:postId/report', requireAuth, async (req, res, next) => {
+  try {
+    const { reason, details = '' } = req.body ?? {};
+    const report = await createReportAndNotify({
+      targetType: 'post',
+      targetId: req.params.postId,
+      reporterId: req.user._id,
+      reason,
+      details,
+    });
+    res.status(201).json({ report });
   } catch (err) {
     next(err);
   }

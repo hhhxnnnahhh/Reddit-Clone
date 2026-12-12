@@ -79,6 +79,11 @@ export default function PostCard({
         </time>}
 
         {post.edited && <span className="rounded bg-surface-hover px-1.5 py-0.5 font-semibold">Edited</span>}
+        {post.status === 'pending' && (
+          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-600">
+            Pending Moderator Approval
+          </span>
+        )}
         {post.status === 'spam' && <span className="rounded bg-red-500/15 px-1.5 py-0.5 font-semibold text-red-500">Spam</span>}
         {(post.status === 'removed' || (post.isRemoved && post.status !== 'spam')) && (
           <span className="rounded bg-red-500/15 px-1.5 py-0.5 font-semibold text-red-500">Removed</span>

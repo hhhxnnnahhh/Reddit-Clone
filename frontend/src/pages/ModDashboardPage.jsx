@@ -33,7 +33,7 @@ const QUEUE_TABS = [
   { id: 'reported', label: 'Reported' },
   { id: 'removed', label: 'Removed / Spam' },
   { id: 'edited', label: 'Edited' },
-  { id: 'unmoderated', label: 'Unmoderated' },
+  { id: 'unmoderated', label: 'Unmoderated / Pending' },
 ]
 
 const SECTIONS = [
@@ -63,6 +63,7 @@ export default function ModDashboardPage() {
   const [section, setSection] = useState('queue')
   const [queueTab, setQueueTab] = useState(initialTab)
   const [queueItems, setQueueItems] = useState([])
+  const [queueCounts, setQueueCounts] = useState({ reported: 0, pending: 0 })
   const [selectedKeys, setSelectedKeys] = useState([])
   const [removalReasonId, setRemovalReasonId] = useState('')
   const [customReason, setCustomReason] = useState('')
@@ -101,6 +102,7 @@ export default function ModDashboardPage() {
   const loadQueue = useCallback(async () => {
     const { data } = await api.get(`${modBase}/queue?tab=${queueTab}`)
     setQueueItems(data.items || [])
+    if (data.counts) setQueueCounts(data.counts)
     setSelectedKeys([])
   }, [modBase, queueTab])
 
@@ -237,17 +239,25 @@ export default function ModDashboardPage() {
       {notice && <p role="status" className="rounded-lg border border-green-500/40 bg-green-500/10 p-3 text-sm">{notice}</p>}
 
       <nav className="flex flex-wrap gap-2" aria-label="Moderation sections">
-        {SECTIONS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setSection(id)}
-            className={section === id ? primaryBtnClass : btnClass}
-          >
-            <Icon size={14} />
-            {label}
-          </button>
-        ))}
+        {SECTIONS.map(({ id, label, icon: Icon }) => {
+          const badgeCount = id === 'queue' ? (queueCounts.reported + queueCounts.pending) : 0
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setSection(id)}
+              className={section === id ? primaryBtnClass : btnClass}
+            >
+              <Icon size={14} />
+              {label}
+              {badgeCount > 0 && (
+                <span className="ml-1 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {badgeCount}
+                </span>
+              )}
+            </button>
+          )
+        })}
       </nav>
 
       {/* 1. MODERATION QUEUE */}
@@ -255,16 +265,30 @@ export default function ModDashboardPage() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
-              {QUEUE_TABS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setQueueTab(t.id)}
-                  className={queueTab === t.id ? primaryBtnClass : btnClass}
-                >
-                  {t.label}
-                </button>
-              ))}
+              {QUEUE_TABS.map((t) => {
+                const count = t.id === 'reported' ? queueCounts.reported : t.id === 'unmoderated' ? queueCounts.pending : 0
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setQueueTab(t.id)}
+                    className={queueTab === t.id ? primaryBtnClass : btnClass}
+                  >
+                    {t.label}
+                    {count > 0 && (
+                      <span
+                        className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                          t.id === 'reported'
+                            ? 'bg-rose-600 text-white'
+                            : 'bg-amber-500 text-white'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <select
@@ -818,6 +842,14 @@ export default function ModDashboardPage() {
       {section === 'filters' && (
         <div className={`${cardClass} max-w-2xl space-y-4`}>
           <h2 className="text-base font-bold">Automated Keyword & Safety Filters</h2>
+          <label className="flex items-center gap-2 rounded-lg border border-border bg-page p-3 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={settings.requirePostApproval !== false}
+              onChange={(e) => setSettings({ ...settings, requirePostApproval: e.target.checked })}
+            />
+            Require moderator approval before non-moderator posts appear in the public feed
+          </label>
           <div>
             <label className="mb-1 block text-xs font-semibold">Banned Words (comma-separated)</label>
             <textarea
@@ -876,7 +908,10 @@ export default function ModDashboardPage() {
             className={primaryBtnClass}
             onClick={() => {
               const bannedWords = bannedWordsText.split(',').map((w) => w.trim()).filter(Boolean)
-              saveSettingsPatch({ safetyFilters: { ...settings.safetyFilters, bannedWords } }, 'Safety filters saved.')
+              saveSettingsPatch({
+                requirePostApproval: settings.requirePostApproval !== false,
+                safetyFilters: { ...settings.safetyFilters, bannedWords },
+              }, 'Safety filters saved.')
             }}
           >
             Save Safety Filters

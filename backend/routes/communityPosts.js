@@ -50,6 +50,9 @@ router.get('/:name/posts', optionalAuth, async (req, res, next) => {
     if (isModerator && req.query.includeRemoved === 'true') {
       if (statusFilter === 'active') {
         filter.isRemoved = { $ne: true };
+        filter.status = { $nin: ['pending', 'removed', 'spam'] };
+      } else if (statusFilter === 'pending') {
+        filter.status = 'pending';
       } else if (statusFilter === 'removed') {
         filter.$or = [{ status: 'removed' }, { isRemoved: true, status: { $ne: 'spam' } }];
       } else if (statusFilter === 'spam') {
@@ -64,14 +67,19 @@ router.get('/:name/posts', optionalAuth, async (req, res, next) => {
       }
     } else {
       filter.isRemoved = { $ne: true };
+      filter.status = { $nin: ['pending', 'removed', 'spam'] };
       if (req.user) {
         filter.hiddenBy = { $ne: req.user._id };
       }
     }
 
+    const sortOrder = sortKey === 'new'
+      ? { createdAt: -1, _id: -1 }
+      : { isPinned: -1, ...SORT_OPTIONS[sortKey] };
+
     const [posts, totalPosts] = await Promise.all([
       Post.find(filter)
-        .sort({ isPinned: -1, ...SORT_OPTIONS[sortKey] })
+        .sort(sortOrder)
         .skip((page - 1) * limit)
         .limit(limit)
         .populate('authorId', 'username displayName avatarUrl')

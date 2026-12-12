@@ -60,8 +60,16 @@ function CommunityContent({ community, user }) {
                 <button className={buttonClass} type="button" aria-pressed={modMode} onClick={() => setModMode(!modMode)}>
                   {modMode ? 'Exit moderator mode' : 'Moderator mode'}
                 </button>
-                <Link className={buttonClass} to={`/r/${encodeURIComponent(community.name)}/mod`}>
+                <Link
+                  className={buttonClass}
+                  to={`/r/${encodeURIComponent(community.name)}/mod${(community.openReportsCount ?? 0) > 0 ? '?tab=reported' : ''}`}
+                >
                   Mod Dashboard
+                  {(community.openReportsCount ?? 0) > 0 && (
+                    <span className="ml-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[11px] font-bold text-white">
+                      {community.openReportsCount}
+                    </span>
+                  )}
                 </Link>
               </>
             )}
