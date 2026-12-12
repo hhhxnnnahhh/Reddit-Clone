@@ -165,6 +165,10 @@ export default function ModDashboardPage() {
         removalReasonId,
       })
       await loadQueue()
+      if (action === 'remove' || action === 'spam') {
+        setCustomReason('')
+        setRemovalReasonId('')
+      }
       if (section === 'logs') await loadLogs()
     }, `Action "${action}" applied to ${items.length} item(s).`)
   }
@@ -262,9 +266,14 @@ export default function ModDashboardPage() {
             <div className="flex flex-wrap items-center gap-2">
               <select
                 aria-label="Saved removal reason template"
-                className="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs"
+                className="min-h-8 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs"
                 value={removalReasonId}
-                onChange={(e) => setRemovalReasonId(e.target.value)}
+                onChange={(e) => {
+                  const id = e.target.value
+                  setRemovalReasonId(id)
+                  const tpl = settings.removalReasons.find((r) => r.id === id)
+                  setCustomReason(tpl ? `${tpl.title}: ${tpl.message}` : '')
+                }}
               >
                 <option value="">Optional removal reason template...</option>
                 {settings.removalReasons.map((r) => (
@@ -276,8 +285,40 @@ export default function ModDashboardPage() {
                 placeholder="Custom removal note..."
                 value={customReason}
                 onChange={(e) => setCustomReason(e.target.value)}
-                className="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs outline-none"
+                className="min-h-8 min-w-52 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs outline-none focus:border-primary"
               />
+              {customReason.trim() && (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className={primaryBtnClass}
+                    onClick={() => {
+                      const text = customReason.trim()
+                      const newId = crypto.randomUUID()
+                      const title = text.length > 32 ? `${text.slice(0, 32)}...` : text
+                      const updated = [...settings.removalReasons, { id: newId, title, message: text }]
+                      setRemovalReasonId(newId)
+                      saveSettingsPatch({ removalReasons: updated }, 'Custom removal reason saved as template.')
+                    }}
+                  >
+                    + Save Template
+                  </button>
+                  <button
+                    type="button"
+                    className={btnClass}
+                    onClick={() => {
+                      setCustomReason('')
+                      setRemovalReasonId('')
+                    }}
+                  >
+                    Clear
+                  </button>
+                </>
+              )}
+              <span className="text-[11px] text-muted">
+                Applies when clicking Remove or Mark as Spam
+              </span>
             </div>
           </div>
 
