@@ -1,13 +1,11 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../features/auth/AuthContext";
-import { communityPath, createCommunity } from "../services/postStore";
+import { communityPath } from "../services/postStore";
 import api from '../shared/api';
-import { refreshCommunities, useCommunityApi } from '../features/communities/useCommunities';
+import { refreshCommunities } from '../features/communities/useCommunities';
 import "../styles/create_community.css";
 
 function CreateCommunityPopup({ onClose, onCreate }) {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const close = onClose || (() => navigate("/communities"));
   const [error, setError] = useState("");
@@ -79,9 +77,7 @@ function CreateCommunityPopup({ onClose, onCreate }) {
     setSaving(true);
     try {
       const fields = { name, description, avatar, banner, topics: selectedTopics };
-      const newCommunity = useCommunityApi
-        ? (await api.post('/communities', fields)).data
-        : createCommunity(user, fields);
+      const { data: newCommunity } = await api.post('/communities', fields);
       refreshCommunities();
       window.dispatchEvent(new Event("customCommunityUpdated"));
       if (onCreate && onClose) {

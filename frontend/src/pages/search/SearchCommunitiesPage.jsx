@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import CommunityCard from '../../features/communities/CommunityCard'
-import { matchCommunities, useCommunityApi, useCommunityRequest } from '../../features/communities/useCommunities'
-import { usePosts } from '../../features/posts/usePosts'
+import { useCommunityRequest } from '../../features/communities/useCommunities'
+import { useAuth } from '../../features/auth/AuthContext'
 import './SearchCommunitiesPage.css'
 
 export default function SearchCommunitiesPage() {
@@ -10,10 +10,10 @@ export default function SearchCommunitiesPage() {
   const [term, setTerm] = useState(null)
   const searchTerm = term ?? params.get('q') ?? ''
   const query = searchTerm.trim().replace(/^r\//i, '')
-  const { communities, account, user } = usePosts()
+  const { user } = useAuth()
   const path = query ? `/search/communities?q=${encodeURIComponent(query)}` : null
   const { data, error, loading } = useCommunityRequest(path, user?.id)
-  const results = useCommunityApi ? data ?? [] : matchCommunities(communities, query)
+  const results = data ?? []
 
   return (
     <div className="search-communities-page">
@@ -35,7 +35,7 @@ export default function SearchCommunitiesPage() {
         {error && <p role="alert" className="no-results">{error}</p>}
         {query && !loading && !error && !results.length && <p className="no-results">No communities found.</p>}
         {query && results.map((community) => (
-          <CommunityCard key={community.id} community={community} account={account} user={user} />
+          <CommunityCard key={community.id} community={community} user={user} />
         ))}
       </div>
     </div>

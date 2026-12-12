@@ -1,13 +1,10 @@
-
 import { useEffect } from "react";
 import api from "../shared/api";
-import DatabasePost from "../features/posts/DatabasePost";
-import { useCommunityApi } from "../features/communities/useCommunities";
 import { Link, useNavigate } from "react-router-dom";
 
 import { usePosts } from "../features/posts/usePosts";
 import { usePostApi } from "../features/posts/usePostApi";
-import { livePost, livePostsEnabled } from "../services/postApi";
+import { livePost } from "../services/postApi";
 import VoteButton from "../features/posts/VoteButton";
 import CommentSection from "../features/posts/CommentSection";
 import AISummary from "../features/posts/AISummary";
@@ -16,7 +13,6 @@ import PostActions from "../features/posts/PostActions";
 import {
   communityPath,
   postAccountId,
-  recordPostView,
 } from "../services/postStore";
 
 // Converts a timestamp into a readable relative time
@@ -58,7 +54,7 @@ export default function PostDetailPage({
 
   // Find the selected post
   const localPost = posts.find((item) => item.id === postId);
-  const remote = usePostApi(livePostsEnabled && !localPost ? `/posts/${postId}` : null);
+  const remote = usePostApi(!localPost && /^[a-f0-9]{24}$/i.test(postId) ? `/posts/${postId}` : null);
   const storedPost = remote.data?.post ? livePost(remote.data.post) : localPost;
 
   // Adapt the stored post to the format used by the detail page
@@ -95,20 +91,12 @@ export default function PostDetailPage({
     Boolean(viewerId) &&
     community?.moderatorId === viewerId;
 
-  // Record the post in the user's viewing history
+  const viewedPostId = storedPost?.fromApi ? storedPost.id : null;
+  const userId = user?.id;
   useEffect(() => {
-    if (!user || !storedPost?.id || storedPost.fromApi) return;
-
-    try {
-      if (useCommunityApi) {
-        api.post('/me/history', { postId: storedPost.id }).catch(console.error);
-      } else {
-        recordPostView(user, storedPost.id);
-      }
-    } catch (error) {
-      console.error("Could not record the post view:", error);
-    }
-  }, [user, storedPost?.id, storedPost?.fromApi]);
+    if (!userId || !viewedPostId) return;
+    api.post('/me/history', { postId: viewedPostId }).catch(console.error);
+  }, [userId, viewedPostId]);
 
   // Handle navigation back
   function handleBack() {
@@ -121,10 +109,6 @@ export default function PostDetailPage({
 
   // Show an error if the post does not exist
   if (remote.loading) return <p role="status">Loading post…</p>;
-
-  if (!post && useCommunityApi && /^[a-f0-9]{24}$/i.test(postId)) {
-    return <DatabasePost key={postId} postId={postId} user={user} />;
-  }
 
   if (!post) {
     return (
