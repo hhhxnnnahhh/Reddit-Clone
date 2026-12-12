@@ -1,22 +1,11 @@
 import { useEffect, useState } from 'react'
 import api from '../../shared/api'
-import { usePosts } from '../posts/usePosts'
+import { useAuth } from '../auth/AuthContext'
 
-export const useCommunityApi = import.meta.env.VITE_USE_MOCKS === 'false'
 const changeEvent = 'community-api-updated'
 
 export function refreshCommunities() {
   window.dispatchEvent(new Event(changeEvent))
-}
-
-export function matchCommunities(communities, query) {
-  const term = query.trim().replace(/^r\//i, '').toLowerCase()
-  if (!term) return []
-  return communities.filter((community) =>
-    [community.name, community.title, community.description].some((text) =>
-      text?.toLowerCase().includes(term),
-    ),
-  )
 }
 
 export function useCommunityRequest(path, userId) {
@@ -30,7 +19,7 @@ export function useCommunityRequest(path, userId) {
   }, [])
 
   useEffect(() => {
-    if (!useCommunityApi || !path) return
+    if (!path) return
     const controller = new AbortController()
     api.get(path, { signal: controller.signal })
       .then(({ data }) => {
@@ -48,11 +37,11 @@ export function useCommunityRequest(path, userId) {
   }, [path, userId, revision])
 
   const current = result?.path === path && result?.userId === userId ? result : null
-  return { data: current?.data, error: current?.error, loading: useCommunityApi && Boolean(path) && !current }
+  return { data: current?.data, error: current?.error, loading: Boolean(path) && !current }
 }
 
 export function useCommunities() {
-  const { communities: local, account, user } = usePosts()
+  const { user } = useAuth()
   const { data, error, loading } = useCommunityRequest('/communities', user?.id)
-  return { communities: useCommunityApi ? data ?? [] : local, account, user, error, loading }
+  return { communities: data ?? [], user, error, loading }
 }

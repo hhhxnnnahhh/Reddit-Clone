@@ -1,8 +1,5 @@
 
-import { useEffect } from "react";
-import api from "../shared/api";
 import DatabasePost from "../features/posts/DatabasePost";
-import { useCommunityApi } from "../features/communities/useCommunities";
 import { Link, useNavigate } from "react-router-dom";
 
 import { usePosts } from "../features/posts/usePosts";
@@ -14,7 +11,6 @@ import PostActions from "../features/posts/PostActions";
 import {
   communityPath,
   postAccountId,
-  recordPostView,
 } from "../services/postStore";
 
 // Converts a timestamp into a readable relative time
@@ -91,21 +87,6 @@ export default function PostDetailPage({
     Boolean(viewerId) &&
     community?.moderatorId === viewerId;
 
-  // Record the post in the user's viewing history
-  useEffect(() => {
-    if (!user || !storedPost?.id) return;
-
-    try {
-      if (useCommunityApi) {
-        api.post('/me/history', { postId: storedPost.id }).catch(console.error);
-      } else {
-        recordPostView(user, storedPost.id);
-      }
-    } catch (error) {
-      console.error("Could not record the post view:", error);
-    }
-  }, [user, storedPost?.id]);
-
   // Handle navigation back
   function handleBack() {
     if (onBack) {
@@ -116,7 +97,7 @@ export default function PostDetailPage({
   }
 
   // Show an error if the post does not exist
-  if (!post && useCommunityApi && /^[a-f0-9]{24}$/i.test(postId)) {
+  if (!post && /^[a-f0-9]{24}$/i.test(postId)) {
     return <DatabasePost key={postId} postId={postId} user={user} />;
   }
   if (!post) {

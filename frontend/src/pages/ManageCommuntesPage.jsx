@@ -1,16 +1,15 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CommunityMembership } from '../features/communities/CommunityCard';
-import { useCommunities, useCommunityApi } from '../features/communities/useCommunities';
-import { communityPath, postAccountId } from '../services/postStore';
+import { useCommunities } from '../features/communities/useCommunities';
+import { communityPath } from '../services/postStore';
 
 export default function ManageCommunitiesPage() {
-  const { communities, account, user, loading, error } = useCommunities();
-  const joined = (c) => useCommunityApi ? c.joined : account.joined.includes(c.id);
-  const moderates = (c) => c.isModerator ?? (Boolean(user) && c.moderatorId === currentAccountId);
+  const { communities, user, loading, error } = useCommunities();
+  const joined = (community) => community.joined;
+  const moderates = (community) => community.isModerator;
   const [filter, setFilter] = useState('all'); // 'all' | 'joined' | 'moderating'
   const [query, setQuery] = useState('');
-  const currentAccountId = postAccountId(user);
 
   const filtered = communities.filter((c) => {
     const isJoined = joined(c);
@@ -90,7 +89,7 @@ export default function ManageCommunitiesPage() {
                 <p className="mt-1 text-xs text-muted">{community.members.toLocaleString()} members</p>
               </div>
 
-              <CommunityMembership community={community} user={user} account={account} />
+              <CommunityMembership community={community} user={user} />
             </div>
           );
         })}

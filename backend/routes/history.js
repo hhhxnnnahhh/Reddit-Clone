@@ -14,20 +14,21 @@ router.get('/', async (req, res) => {
     .select('title communityName').lean();
   const byId = new Map(posts.map((post) => [String(post._id), post]));
   res.json(entries.flatMap(({ postId, viewedAt }) => {
-    const post = byId.get(postId);
-    if (post) return [{ postId, viewedAt, title: post.title, communityName: post.communityName }];
-    return mongoose.isObjectIdOrHexString(postId) ? [] : [{ postId, viewedAt }];
+    if (!mongoose.isObjectIdOrHexString(postId)) return [];
+    const id = postId.toLowerCase();
+    const post = byId.get(id);
+    if (post) return [{ postId: id, viewedAt, title: post.title, communityName: post.communityName }];
+    return [];
   }));
 });
 
 router.post('/', async (req, res) => {
   const { postId } = req.body ?? {};
-  if (typeof postId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(postId)) {
+  if (typeof postId !== 'string' || !mongoose.isObjectIdOrHexString(postId)) {
     return res.status(400).json({ message: 'Invalid post ID.' });
   }
-  const isDatabasePost = mongoose.isObjectIdOrHexString(postId);
-  const storedId = isDatabasePost ? postId.toLowerCase() : postId;
-  if (isDatabasePost && !await Post.exists({ _id: postId, isRemoved: { $ne: true } })) {
+  const storedId = postId.toLowerCase();
+  if (!await Post.exists({ _id: postId, isRemoved: { $ne: true } })) {
     return res.status(404).json({ message: 'Post not found.' });
   }
 

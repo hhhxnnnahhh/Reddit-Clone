@@ -2,26 +2,27 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { getProfiles } from '../../services/profileDirectory';
 import CommunityCard from '../../features/communities/CommunityCard';
 import { usePosts } from '../../features/posts/usePosts';
-import { matchCommunities, useCommunityApi, useCommunityRequest } from '../../features/communities/useCommunities';
+import { useCommunityRequest } from '../../features/communities/useCommunities';
 import './SearchResultsPage.css';
 
 export default function SearchResultsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const searchTerm = searchParams.get('q') || '';
   const query = searchTerm.trim();
-  const { communities, posts, account, user } = usePosts();
-  const path = query ? `/search?q=${encodeURIComponent(query)}` : null;
+  const { posts, user } = usePosts();
+  const mocksEnabled = import.meta.env.VITE_USE_MOCKS === 'true';
+  const path = query ? `/search${mocksEnabled ? '/communities' : ''}?q=${encodeURIComponent(query)}` : null;
   const { data, loading, error } = useCommunityRequest(path, user?.id);
   const localTerm = query.toLowerCase().replace(/^u\//, '');
-  const localUsers = localTerm ? getProfiles().filter((profile) =>
+  const localUsers = mocksEnabled && localTerm ? getProfiles().filter((profile) =>
     [profile.username, profile.displayName].some((text) => text?.toLowerCase().includes(localTerm))
   ) : [];
-  const localPosts = localTerm ? posts.filter((post) =>
+  const localPosts = mocksEnabled && localTerm ? posts.filter((post) =>
     [post.title, post.content, post.community].some((text) => text?.toLowerCase().includes(localTerm))
   ) : [];
-  const results = useCommunityApi
-    ? data ?? { users: [], communities: [], posts: [] }
-    : { users: localUsers, communities: matchCommunities(communities, query), posts: localPosts };
+  const results = mocksEnabled
+    ? { users: localUsers, communities: data ?? [], posts: localPosts }
+    : data ?? { users: [], communities: [], posts: [] };
 
   return (
     <div className="search-results-page">
@@ -37,7 +38,7 @@ export default function SearchResultsPage() {
       {!query && <p className="no-results">Enter something in the search bar to see results.</p>}
       {loading && <p role="status" className="no-results">Searching...</p>}
       {error && <p role="alert" className="no-results">{error}</p>}
-      {query && !loading && !error && (
+      {query && (mocksEnabled || (!loading && !error)) && (
         <>
           <section className="results-section">
             <h2>Users</h2>
@@ -57,9 +58,9 @@ export default function SearchResultsPage() {
           <section className="results-section">
             <h2>Communities</h2>
             {results.communities.map((community) => (
-              <CommunityCard key={community.id} community={community} account={account} user={user} />
+              <CommunityCard key={community.id} community={community} user={user} />
             ))}
-            {!results.communities.length && <p className="no-results">No matching communities found.</p>}
+            {!loading && !error && !results.communities.length && <p className="no-results">No matching communities found.</p>}
           </section>
 
           <section className="results-section">

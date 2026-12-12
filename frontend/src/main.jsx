@@ -7,7 +7,7 @@ import { AuthProvider } from './features/auth/AuthContext'
 import './index.css'
 
 async function startApp() {
-  if (import.meta.env.VITE_USE_MOCKS !== 'false') {
+  if (import.meta.env.VITE_USE_MOCKS === 'true') {
     const { worker } = await import('./mocks/browser')
     await worker.start({ onUnhandledRequest: 'bypass' })
   }

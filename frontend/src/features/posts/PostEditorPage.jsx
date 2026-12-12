@@ -12,7 +12,7 @@ import {
   deleteDraft,
 } from '../../services/draftsApi'
 import { usePosts } from './usePosts'
-import { useCommunityApi, useCommunityRequest } from '../communities/useCommunities'
+import { useCommunityRequest } from '../communities/useCommunities'
 
 const inputClass = 'w-full rounded-lg border border-border bg-page px-3 py-2 text-text focus:outline-2 focus:outline-link'
 const secondaryClass = 'inline-flex min-h-10 items-center rounded-lg border border-border px-4 text-sm font-semibold hover:bg-surface-hover'
@@ -222,9 +222,9 @@ export default function PostEditorPage() {
   const [params] = useSearchParams()
   const draftId = params.get('draft')
 
-  const { posts, communities: localCommunities, user } = usePosts()
+  const { posts, user } = usePosts()
   const { data, loading: communitiesLoading, error: communitiesError } = useCommunityRequest('/communities', user?.id)
-  const communities = useCommunityApi ? data ?? [] : localCommunities
+  const communities = data ?? []
 
   const [draft, setDraft] = useState(null)
   const [draftLoading, setDraftLoading] = useState(Boolean(draftId))
