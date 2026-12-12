@@ -85,7 +85,7 @@ router.get('/:name/posts', optionalAuth, async (req, res, next) => {
         description: community.description,
         avatar: community.avatar,
         banner: community.banner,
-        membersCount: community.membersCount,
+        membersCount: await Membership.countDocuments({ communityId: community._id }),
       },
       posts: formattedPosts,
       sort: sortKey,

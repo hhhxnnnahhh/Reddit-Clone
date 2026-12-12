@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Bookmark, EyeOff, Shirt, FileText, Moon, LogOut, Settings, Orbit, Bell, MessageCircle, Megaphone, Newspaper, Gamepad2, CircleArrowOutUpRight, List } from 'lucide-react'
+import { Bookmark, Clock, EyeOff, Shirt, FileText, Moon, LogOut, Settings, Orbit, Bell, MessageCircle, Megaphone, Newspaper, Gamepad2, CircleArrowOutUpRight, List } from 'lucide-react'
 import Avatar from './Avatar'
 import { useTheme } from './ThemeContext'
 import { useAuth } from '../features/auth/AuthContext'
@@ -114,6 +114,10 @@ function UserMenu() {
               <Link to="/saved" onClick={closeMenu} className={itemClass}>
                 <Bookmark size={20} />
                 Saved
+              </Link>
+              <Link to="/history" onClick={closeMenu} className={itemClass}>
+                <Clock size={20} />
+                History
               </Link>
               <Link to="/hidden" onClick={closeMenu} className={itemClass}>
                 <EyeOff size={20} />

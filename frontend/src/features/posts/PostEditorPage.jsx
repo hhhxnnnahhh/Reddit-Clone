@@ -14,7 +14,7 @@ import {
 import { usePosts } from './usePosts'
 import { usePostApi } from './usePostApi'
 import { editLivePost, livePost, livePostsEnabled, postApiError, publishLivePost } from '../../services/postApi'
-
+import { useCommunityApi, useCommunityRequest } from '../communities/useCommunities'
 const inputClass = 'w-full rounded-lg border border-border bg-page px-3 py-2 text-text focus:outline-2 focus:outline-link'
 const secondaryClass = 'inline-flex min-h-10 items-center rounded-lg border border-border px-4 text-sm font-semibold hover:bg-surface-hover'
 
@@ -24,8 +24,8 @@ function PostEditor({ post, draft, user, communities, selectedCommunity }) {
   const [fields, setFields] = useState({
     community: initialFields?.community
       ? (initialFields.community.startsWith('r/')
-          ? initialFields.community
-          : `r/${initialFields.community}`)
+        ? initialFields.community
+        : `r/${initialFields.community}`)
       : selectedCommunity || '',
     title: initialFields?.title || '',
     content: initialFields?.content || '',
@@ -78,8 +78,10 @@ function PostEditor({ post, draft, user, communities, selectedCommunity }) {
         else editPost(user, post.id, fields)
         navigate(cancelUrl)
       } else {
-        const published = livePostsEnabled ? await publishLivePost(fields) : publishPost(user, fields)
-
+        const selected = communities.find(({ name }) => fields.community === `r/${name}`)
+        const published = livePostsEnabled
+          ? await publishLivePost(fields)
+          : publishPost(user, fields, selected)
         if (draft) {
           try {
             await deleteDraft(draft.id)
@@ -227,9 +229,9 @@ export default function PostEditorPage() {
   const { posts, communities: localCommunities, user } = usePosts()
   const localPost = posts.find(({ id }) => id === postId)
   const remotePost = usePostApi(livePostsEnabled && user && postId && !localPost ? `/posts/${postId}` : null)
-  const remoteCommunities = usePostApi(livePostsEnabled && user && !postId ? '/posts/communities' : null)
-  const communities = livePostsEnabled ? remoteCommunities.data?.communities ?? [] : localCommunities
 
+  const { data, loading: communitiesLoading, error: communitiesError } = useCommunityRequest('/communities', user?.id)
+  const communities = useCommunityApi ? data ?? [] : localCommunities
   const [draft, setDraft] = useState(null)
   const [draftLoading, setDraftLoading] = useState(Boolean(draftId))
   const [draftError, setDraftError] = useState('')
@@ -286,11 +288,12 @@ export default function PostEditorPage() {
     )
   }
 
+  if (!postId && communitiesLoading) return <p>Loading communitiesâ€¦</p>
+  if (!postId && communitiesError) return <p role="alert">{communitiesError}</p>
   if (draftLoading) return <p>Loading draft...</p>
   if (draftError) return <p role="alert">{draftError}</p>
-  if (remotePost.loading || remoteCommunities.loading) return <p role="status">Loading post editor…</p>
-  if (remotePost.error || remoteCommunities.error) return <p role="alert">{remotePost.error || remoteCommunities.error}</p>
-
+  if (remotePost.loading) return <p role="status">Loading post editor…</p>
+  if (remotePost.error) return <p role="alert">{remotePost.error}</p>
   if (postId && (!post || post.authorId !== (post.fromApi ? user.id : `me-${user.id}`))) {
     return <p role="alert">This post is unavailable for editing.</p>
   }

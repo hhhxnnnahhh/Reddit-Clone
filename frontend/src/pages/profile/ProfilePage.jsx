@@ -4,9 +4,9 @@ import { Link, useParams } from 'react-router-dom';
 import { findProfile } from '../../services/profileDirectory';
 import PostCard from '../../features/posts/PostCard';
 import { usePosts } from '../../features/posts/usePosts';
+import PostHistory from '../../features/posts/PostHistory';
 
 import {
-  clearPostHistory,
   communityPath,
   postAccountId,
 } from '../../services/postStore';
@@ -19,7 +19,6 @@ import './ProfilePage.css';
 function ProfilePage() {
   const { username } = useParams();
 
-  const user = findProfile(username);
 
   const {
     posts,
@@ -29,7 +28,10 @@ function ProfilePage() {
   } = usePosts();
 
   const [activeTab, setActiveTab] = useState('Overview');
-  const [historyError, setHistoryError] = useState('');
+  const ownProfile = signedInUser?.username.toLowerCase() === username.toLowerCase();
+  const user = ownProfile
+    ? { ...signedInUser, id: postAccountId(signedInUser) }
+    : findProfile(username);
 
   if (!user) {
     return (
@@ -93,25 +95,6 @@ function ProfilePage() {
   const downvotedPosts = posts.filter(
     ({ id }) => account.votes[id] === -1
   );
-
-  const historyPosts = account.history.flatMap(
-    ({ id, viewedAt }) => {
-      const post = posts.find((item) => item.id === id);
-
-      return post ? [{ ...post, viewedAt }] : [];
-    }
-  );
-
-  // Clear the logged-in user's viewing history
-  function handleClearHistory() {
-    setHistoryError('');
-
-    try {
-      clearPostHistory(signedInUser);
-    } catch (error) {
-      setHistoryError(error.message);
-    }
-  }
 
   // Display a comment together with the post it belongs to
   function renderProfileComment(comment) {
@@ -265,7 +248,7 @@ function ProfilePage() {
             {userPosts.length === 0 &&
             userComments.length === 0 ? (
               <div className="profile-empty-state">
-                <div className="empty-state-icon">✦</div>
+                <div className="empty-state-icon">âœ¦</div>
 
                 <h2>You don't have any posts yet</h2>
 
@@ -408,43 +391,7 @@ function ProfilePage() {
           </div>
         )}
 
-        {/* History */}
-        {visibleTab === 'History' && (
-          <div>
-            {historyPosts.length > 0 && (
-              <button
-                type="button"
-                onClick={handleClearHistory}
-                className="mb-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-hover"
-              >
-                Clear History
-              </button>
-            )}
-
-            {historyError && (
-              <p role="alert">{historyError}</p>
-            )}
-
-            {historyPosts.length > 0 ? (
-              historyPosts.map((post) => (
-                <div key={post.id}>
-                  <PostCard
-                    post={post}
-                    user={signedInUser}
-                    account={account}
-                  />
-
-                  <p className="post-community">
-                    Viewed on:{' '}
-                    {new Date(post.viewedAt).toLocaleString()}
-                  </p>
-                </div>
-              ))
-            ) : (
-              <p>No viewing history yet.</p>
-            )}
-          </div>
-        )}
+        {visibleTab === 'History' && <PostHistory key={signedInUser.id} />}
 
       </div>
     </div>

@@ -1,5 +1,8 @@
 
 import { useEffect } from "react";
+import api from "../shared/api";
+import DatabasePost from "../features/posts/DatabasePost";
+import { useCommunityApi } from "../features/communities/useCommunities";
 import { Link, useNavigate } from "react-router-dom";
 
 import { usePosts } from "../features/posts/usePosts";
@@ -97,7 +100,11 @@ export default function PostDetailPage({
     if (!user || !storedPost?.id || storedPost.fromApi) return;
 
     try {
-      recordPostView(user, storedPost.id);
+      if (useCommunityApi) {
+        api.post('/me/history', { postId: storedPost.id }).catch(console.error);
+      } else {
+        recordPostView(user, storedPost.id);
+      }
     } catch (error) {
       console.error("Could not record the post view:", error);
     }
@@ -114,6 +121,10 @@ export default function PostDetailPage({
 
   // Show an error if the post does not exist
   if (remote.loading) return <p role="status">Loading post…</p>;
+
+  if (!post && useCommunityApi && /^[a-f0-9]{24}$/i.test(postId)) {
+    return <DatabasePost key={postId} postId={postId} user={user} />;
+  }
 
   if (!post) {
     return (

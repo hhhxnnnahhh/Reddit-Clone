@@ -9,6 +9,7 @@ const userSchema = new mongoose.Schema({
   bio: { type: String, default: '' },
   avatarUrl: { type: String, default: null },
   interests: { type: [String], default: [] },
+  viewHistory: [{ _id: false, postId: String, viewedAt: Date }],
   karma: { type: Number, default: 0 },
   createdAt: { type: Date, default: Date.now },
   followers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],

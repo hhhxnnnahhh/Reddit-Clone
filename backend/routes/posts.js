@@ -9,6 +9,19 @@ const router = express.Router();
 
 router.use(feedRoutes);
 
+router.get('/:postId', async (req, res) => {
+  const { postId } = req.params;
+  if (!mongoose.isObjectIdOrHexString(postId)) {
+    return res.status(404).json({ message: 'Post not found.' });
+  }
+  const post = await Post.findOne({ _id: postId, isRemoved: { $ne: true } })
+    .select('title content communityName authorId createdAt')
+    .populate('authorId', 'username')
+    .lean();
+  if (!post) return res.status(404).json({ message: 'Post not found.' });
+  res.json(post);
+});
+
 // POST /api/posts/:postId/vote  (body: { value: 1 | -1 | 0 })
 router.post('/:postId/vote', requireAuth, async (req, res, next) => {
   try {

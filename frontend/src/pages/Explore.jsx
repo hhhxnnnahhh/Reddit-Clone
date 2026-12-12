@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import CommunityCard from '../features/communities/CommunityCard'
-import { usePosts } from '../features/posts/usePosts'
+import { useCommunities } from '../features/communities/useCommunities'
 
 const topics = ['All', 'Technology', 'Gaming', 'Art', 'Music', 'Movies', 'Coding', 'Cooking', 'Books', 'Travel', 'Fitness', 'Fashion', 'Science', 'News']
 
 export default function Explore() {
   const [activeTopic, setActiveTopic] = useState('All')
-  const { communities, user, account } = usePosts()
-  const visible = communities.filter(({ topics }) => activeTopic === 'All' || topics.includes(activeTopic))
+  const { communities, user, account, loading, error } = useCommunities()
+  const visible = communities.filter(({ topics }) => activeTopic === 'All' || topics?.includes(activeTopic))
 
   return (
     <section className="space-y-4">
@@ -26,7 +26,9 @@ export default function Explore() {
       </div>
       <div className="space-y-3">
         {visible.map((community) => <CommunityCard key={community.id} community={community} user={user} account={account} />)}
-        {!visible.length && <p className="rounded-xl border border-border p-4 text-muted">No communities found for {activeTopic}.</p>}
+        {loading && <p role="status">Loading communities...</p>}
+        {error && <p role="alert">{error}</p>}
+        {!loading && !error && !visible.length && <p className="rounded-xl border border-border p-4 text-muted">No communities found for {activeTopic}.</p>}
       </div>
     </section>
   )

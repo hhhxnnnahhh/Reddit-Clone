@@ -1,62 +1,32 @@
-import mongoose from "mongoose";
-import dotenv from "dotenv";
-import connectDB from "../config/db.js";
-import Community from "../models/Community.js";
-
-dotenv.config();
-
-await connectDB();
+const mongoose = require('mongoose');
+const path = require('node:path');
+require('dotenv').config({ path: path.join(__dirname, '../../.env') });
+const { Community } = require('../../models/Community');
 
 const communities = [
-  {
-    name: "reddit",
-    title: "r/reddit",
-    description: "The original subreddit, now archived.",
-    avatar: "/images/community-avatar1.jpg",
-    banner: "/images/community-banner.png",
-
-  },
-  {
-    name: "harrypotter",
-    title: "r/harrypotter",
-    description: "Welcome to r/HarryPotter, where fans around the world gather to discuss everything magical.",
-    avatar: "/images/community-avatar2.jpg",
-    banner: "/images/community-banner2.jpg",
-  },
-  {
-    name: "playstation",
-    title: "r/playstation",
-    description: "Your hub for all things PlayStation — games, news, and community.",
-    avatar: "/images/community-avatar3.jpg",
-    banner: "/images/community-banner3.png",
-  },
-  {
-    name: "GoodCoffeeGreatCoffee",
-    title: "r/GoodCoffeeGreatCoffee",
-    description: "Coffee lovers unite! Discuss brewing tips, beans, gear, and more.",
-    avatar: "/images/community-avatar4.jpg",
-    banner: "/images/community-banner4.png",
-  }
+  { name: 'programming', title: 'Programming', description: 'Discuss programming and software development.', topics: ['Technology', 'Coding'] },
+  { name: 'webdev', title: 'Web Development', description: 'Frontend, backend, and full-stack development.', topics: ['Technology', 'Coding'] },
+  { name: 'students', title: 'Students', description: 'Share experiences and ask for study advice.', topics: ['Books'] },
 ];
 
-const seedCommunities = async () => {
-  try {
-    console.log("🧹 Clearing old communities...");
-    await Community.deleteMany({});
-
-    console.log("🌱 Inserting new communities...");
-    const communitiesWithUrl = communities.map(c => ({
-      ...c,
-      url: `/community/${c.name}`
-    }));
-    await Community.insertMany(communitiesWithUrl);
-
-    console.log("✅ Communities seeded successfully!");
-  } catch (error) {
-    console.error("❌ Error seeding communities:", error);
-  } finally {
-    mongoose.connection.close();
+async function seed() {
+  if (!process.env.MONGO_URI) throw new Error('Set MONGO_URI in backend/.env.');
+  await mongoose.connect(process.env.MONGO_URI);
+  await Community.init();
+  for (const community of communities) {
+    const { name } = community;
+    await Community.updateOne(
+      { name: new RegExp(`^${name}$`, 'i') },
+      { $setOnInsert: { ...community, url: `/community/${name}` } },
+      { upsert: true },
+    );
   }
-};
+  console.log('Community seed complete.');
+}
 
-seedCommunities();
+seed()
+  .catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  })
+  .finally(() => mongoose.disconnect());
