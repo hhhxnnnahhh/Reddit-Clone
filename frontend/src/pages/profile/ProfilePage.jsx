@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 
 import { findProfile } from '../../services/profileDirectory';
 import PostCard from '../../features/posts/PostCard';
+import PostFeedPage from '../../features/posts/PostFeedPage';
 import { usePosts } from '../../features/posts/usePosts';
 import { usePostApi } from '../../features/posts/usePostApi';
 import { livePost } from '../../services/postApi';
@@ -87,15 +88,6 @@ function ProfilePage() {
     (comment) =>
       !comment.isDeleted &&
       comment.author?._id === user.id
-  );
-
-  // Get private activity belonging to the signed-in user
-  const savedPosts = posts.filter(
-    ({ id }) => account.saved.includes(id)
-  );
-
-  const hiddenPosts = posts.filter(
-    ({ id }) => account.hidden.includes(id)
   );
 
   const upvotedPosts = (upvotedRequest.data?.posts ?? []).map(livePost);
@@ -324,41 +316,8 @@ function ProfilePage() {
           </div>
         )}
 
-        {/* Saved */}
-        {visibleTab === 'Saved' && (
-          <div>
-            {savedPosts.length > 0 ? (
-              savedPosts.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  user={signedInUser}
-                  account={account}
-                />
-              ))
-            ) : (
-              <p>No saved posts yet.</p>
-            )}
-          </div>
-        )}
-
-        {/* Hidden */}
-        {visibleTab === 'Hidden' && (
-          <div>
-            {hiddenPosts.length > 0 ? (
-              hiddenPosts.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  user={signedInUser}
-                  account={account}
-                />
-              ))
-            ) : (
-              <p>No hidden posts.</p>
-            )}
-          </div>
-        )}
+        {visibleTab === 'Saved' && <PostFeedPage list="saved" embedded />}
+        {visibleTab === 'Hidden' && <PostFeedPage list="hidden" embedded />}
 
         {/* Upvoted */}
         {visibleTab === 'Upvoted' && (

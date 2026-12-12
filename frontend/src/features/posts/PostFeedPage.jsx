@@ -14,7 +14,7 @@ const lists = {
   news: { title: 'Community news', empty: 'No posts in communities tagged News yet.' },
 }
 
-export default function PostFeedPage({ list = 'home' }) {
+export default function PostFeedPage({ list = 'home', embedded = false }) {
   const { user } = useAuth()
   const defaultSort = list === 'popular' ? 'top' : 'new'
   const { page, sort, period, flair } = usePostListQuery(defaultSort, true)
@@ -28,14 +28,14 @@ export default function PostFeedPage({ list = 'home' }) {
 
   return (
     <section>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+      {!embedded && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <h1 className="text-2xl font-bold tracking-tight">{lists[list].title}</h1>
         {list === 'home' && user && (
           <Link to="/submit" className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-page hover:bg-primary-hover dark:text-text">
             <Plus size={16} /> Create post
           </Link>
         )}
-      </div>
+      </div>}
       <PostList posts={visiblePosts} user={user} empty={lists[list].empty} defaultSort={defaultSort} enhanced remote={{ ...remote, pagination: remote.data?.pagination }} />
     </section>
   )
