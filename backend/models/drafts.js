@@ -23,6 +23,32 @@ const draftSchema = new mongoose.Schema(
       default: '',
       trim: true,
     },
+    flair: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    type: {
+      type: String,
+      enum: ['text', 'link', 'image', 'poll'],
+      default: 'text',
+    },
+    linkUrl: {
+      type: String,
+      default: '',
+    },
+    imageData: {
+      type: String,
+      default: '',
+    },
+    imageAlt: {
+      type: String,
+      default: '',
+    },
+    pollOptions: {
+      type: [String],
+      default: undefined,
+    },
   },
   {
     timestamps: true,

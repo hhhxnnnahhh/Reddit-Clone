@@ -15,13 +15,15 @@ function PostEditor({ post, draft, original, communities, selectedCommunity }) {
     community: (initial?.community || selectedCommunity).replace(/^r\//, ''),
     title: initial?.title ?? original?.title ?? '',
     content: initial?.content ?? '',
-    type: post?.type ?? (original ? 'repost' : 'text'),
-    flair: post?.flair ?? '',
-    linkUrl: post?.linkUrl ?? '',
-    imageAlt: post?.imageAlt ?? '',
-    imageData: '',
+    type: initial?.type ?? (original ? 'repost' : 'text'),
+    flair: initial?.flair ?? '',
+    linkUrl: initial?.linkUrl ?? '',
+    imageAlt: initial?.imageAlt ?? '',
+    imageData: initial?.imageData ?? '',
   })
-  const [choices, setChoices] = useState(['', ''])
+  const [choices, setChoices] = useState(
+  initial?.pollOptions?.length ? initial.pollOptions : ['', '']
+  )
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [readingImage, setReadingImage] = useState(false)
@@ -82,13 +84,40 @@ function PostEditor({ post, draft, original, communities, selectedCommunity }) {
     }
   }
 
-  async function saveDraft() {
+    async function saveDraft() {
     setError('')
     setSaving(true)
+
     try {
-      const { title, content, community } = fields
-      if (draft) await updateDraft(draft.id, { title, content, community })
-      else await createDraft({ title, content, community })
+      const {
+        title,
+        content,
+        community,
+        flair,
+        type,
+        linkUrl,
+        imageData,
+        imageAlt,
+      } = fields
+
+      const draftData = {
+        title,
+        content,
+        community,
+        flair,
+        type,
+        linkUrl: type === 'link' ? linkUrl : '',
+        imageData: type === 'image' ? imageData : '',
+        imageAlt: type === 'image' ? imageAlt : '',
+        pollOptions: type === 'poll' ? choices : [],
+      }
+
+      if (draft) {
+        await updateDraft(draft.id, draftData)
+      } else {
+        await createDraft(draftData)
+      }
+
       navigate('/drafts')
     } catch (err) {
       setError(postApiError(err))
@@ -209,7 +238,16 @@ function PostEditor({ post, draft, original, communities, selectedCommunity }) {
         {error && <p role="alert" className="text-sm text-text">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <Link className={secondaryClass} to={cancelUrl}>Cancel</Link>
-          {!post && fields.type === 'text' && !fields.flair && <button type="button" onClick={saveDraft} disabled={saving} className={secondaryClass}>Save draft</button>}
+          {!post && fields.type !== 'repost' && (
+            <button
+            type="button"
+            onClick={saveDraft}
+            disabled={saving || readingImage}
+            className={secondaryClass}
+          >
+            Save draft
+          </button>
+        )}
           <button type="submit" disabled={saving || readingImage} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-page hover:bg-primary-hover dark:text-text">
             {saving ? 'Saving...' : post ? 'Save changes' : 'Publish'}
           </button>

@@ -13,6 +13,12 @@ function formatDraft(draft) {
     content: draft.content,
     community: draft.community,
     updatedAt: draft.updatedAt.toISOString(),
+    flair: draft.flair || '',
+    type: draft.type || 'text',
+    linkUrl: draft.linkUrl || '',
+    imageData: draft.imageData || '',
+    imageAlt: draft.imageAlt || '',
+    pollOptions: draft.pollOptions || [],
   };
 }
 
@@ -33,13 +39,29 @@ router.get('/', requireAuth, async (req, res) => {
 // Create a draft for the logged-in user.
 router.post('/', requireAuth, async (req, res) => {
   try {
-    const { title, content, community } = req.body;
+    const {
+      title,
+      content,
+      community,
+      flair,
+      type,
+      linkUrl,
+      imageData,
+      imageAlt,
+      pollOptions,
+    } = req.body;
 
     const draft = await Draft.create({
       userId: req.user._id,
       title: title || '',
       content: content || '',
       community: community || '',
+      flair: flair || '',
+      type: type || 'text',
+      linkUrl: linkUrl || '',
+      imageData: imageData || '',
+      imageAlt: imageAlt || '',
+      pollOptions: Array.isArray(pollOptions) ? pollOptions : undefined,
     });
 
     res.status(201).json(formatDraft(draft));
@@ -52,7 +74,17 @@ router.post('/', requireAuth, async (req, res) => {
 // Update a draft only if it belongs to the logged-in user.
 router.put('/:draftId', requireAuth, async (req, res) => {
   try {
-    const { title, content, community } = req.body;
+    const {
+      title,
+      content,
+      community,
+      flair,
+      type,
+      linkUrl,
+      imageData,
+      imageAlt,
+      pollOptions,
+    } = req.body;
 
     const draft = await Draft.findOne({
       _id: req.params.draftId,
@@ -66,6 +98,14 @@ router.put('/:draftId', requireAuth, async (req, res) => {
     if (title !== undefined) draft.title = title;
     if (content !== undefined) draft.content = content;
     if (community !== undefined) draft.community = community;
+    if (flair !== undefined) draft.flair = flair;
+    if (type !== undefined) draft.type = type;
+    if (linkUrl !== undefined) draft.linkUrl = linkUrl;
+    if (imageData !== undefined) draft.imageData = imageData;
+    if (imageAlt !== undefined) draft.imageAlt = imageAlt;
+    if (pollOptions !== undefined) {
+      draft.pollOptions = Array.isArray(pollOptions) ? pollOptions : undefined;
+    }
 
     await draft.save();
 

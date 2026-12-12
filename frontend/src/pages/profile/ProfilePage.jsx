@@ -177,13 +177,18 @@ function ProfilePage() {
       ? `/post/${encodeURIComponent(postId)}`
       : null;
 
-    const community =
-      parentPost?.community ||
-      (parentPost?.communityName
-        ? `r/${parentPost.communityName}`
-        : '');
+    const rawCommunity = parentPost?.community;
 
-    const communityName = community.replace(/^r\//, '');
+    const communityName = (
+      typeof rawCommunity === 'object' && rawCommunity !== null
+        ? rawCommunity.name
+        : rawCommunity
+    ) || parentPost?.communityName || '';
+
+    const normalizedCommunityName = communityName.replace(/^r\//, '');
+    const community = normalizedCommunityName
+      ? `r/${normalizedCommunityName}`
+      : '';
 
     return (
       <article
@@ -193,10 +198,10 @@ function ProfilePage() {
         <div className="mb-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
           {community && (
             <Link
-              to={communityPath(communityName)}
+              to={communityPath(normalizedCommunityName)}
               className="font-semibold hover:underline"
             >
-              {community.startsWith('r/') ? community : `r/${community}`}
+              {community}
             </Link>
           )}
 
@@ -362,7 +367,7 @@ function ProfilePage() {
         {visibleTab === 'Posts' && renderPosts(userPosts)}
 
         {visibleTab === 'Comments' && renderComments()}
-        
+
         {visibleTab === 'Saved' && <PostFeedPage list="saved" embedded />}
         {visibleTab === 'Hidden' && <PostFeedPage list="hidden" embedded />}
 
