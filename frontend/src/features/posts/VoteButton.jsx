@@ -1,8 +1,7 @@
 
 import { useState } from "react";
 import { useLoginPrompt } from "../auth/LoginPromptContext";
-import { usePosts } from "./usePosts";
-import { setPostVote } from "../../services/postStore";
+import { useAuth } from "../auth/AuthContext";
 import { voteOnLivePost } from "../../services/postApi";
 
 // Upvote icon
@@ -36,9 +35,8 @@ export default function VoteButton({
   initialScore = 0,
   initialVote = 0,
   disabled = false,
-  fromApi = false,
 }) {
-  const { user } = usePosts();
+  const { user } = useAuth();
   const requireLogin = useLoginPrompt();
 
   const [vote, setVote] = useState(initialVote);
@@ -67,7 +65,7 @@ export default function VoteButton({
     setLoading(true);
 
     try {
-      const data = fromApi ? await voteOnLivePost(postId, newVote) : setPostVote(user, postId, newVote);
+      const data = await voteOnLivePost(postId, newVote);
 
       setScore(data.score);
       setVote(data.userVote);

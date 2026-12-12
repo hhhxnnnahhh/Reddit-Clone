@@ -224,8 +224,11 @@ function CreateCommunityPopup({ onClose, onCreate }) {
               <button className="btn-secondary" onClick={() => setStep(1)}>
                 Back
               </button>
-              <button className="btn-primary" onClick={() => setStep(3)}>
-                Next
+              <button className="btn-secondary" onClick={() => setStep(3)}>
+                Optional: Style
+              </button>
+              <button className="btn-primary" onClick={handleSubmit} disabled={saving || !name.trim() || !description.trim()}>
+                {saving ? "Creating..." : "Create Community"}
               </button>
             </div>
           </>
@@ -233,7 +236,7 @@ function CreateCommunityPopup({ onClose, onCreate }) {
 
         {step === 3 && (
           <>
-            <h2>Style your community</h2>
+            <h2>Style your community (Optional)</h2>
             <p>Choose an image, upload your own, or leave either blank.</p>
 
             <div className="style-form">

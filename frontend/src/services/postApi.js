@@ -41,3 +41,11 @@ export async function voteOnLivePost(id, value) {
   const { data } = await api.post(`/posts/${id}/vote`, { value })
   return { score: data.upvotes - data.downvotes, userVote: data.userVote }
 }
+
+export function removeCommunityPost(communityName, postId, reason = '') {
+  return api.patch(`/communities/${encodeURIComponent(communityName)}/posts/${encodeURIComponent(postId)}/remove`, { reason })
+}
+
+export function restoreCommunityPost(communityName, postId) {
+  return api.patch(`/communities/${encodeURIComponent(communityName)}/posts/${encodeURIComponent(postId)}/restore`)
+}

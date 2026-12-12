@@ -3,6 +3,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { Comment } = require('../models/Comment');
 const { Post } = require('../models/Post');
+const { Membership } = require('../models/Membership');
 const { requireAuth, optionalAuth } = require('../middleware/requireAuth');
 const { CommentVote } = require('../models/CommentVote');
 
@@ -19,7 +20,7 @@ router.get('/post/:postId', optionalAuth, async (req, res, next) => {
 
     const post = await Post.findOne({
       _id: postId,
-      isRemoved: false,
+      isRemoved: { $ne: true },
     });
 
     if (!post) {
@@ -147,11 +148,23 @@ router.post('/post/:postId', requireAuth, async (req, res, next) => {
 
     const post = await Post.findOne({
       _id: postId,
-      isRemoved: false,
+      isRemoved: { $ne: true },
     });
 
     if (!post) {
       return res.status(404).json({ message: 'Post not found' });
+    }
+
+    if (post.isLocked) {
+      return res.status(403).json({ message: 'Comments are locked on this post.' });
+    }
+
+    const membership = await Membership.findOne({ communityId: post.communityId ?? post.community, userId: req.user._id }).lean();
+    if (membership?.isBanned && (!membership.banExpiresAt || new Date(membership.banExpiresAt) > new Date())) {
+      return res.status(403).json({ message: 'You are banned from commenting in this community.' });
+    }
+    if (membership?.isMuted && (!membership.muteExpiresAt || new Date(membership.muteExpiresAt) > new Date())) {
+      return res.status(403).json({ message: 'You are muted in this community.' });
     }
 
     if (parentCommentId) {
@@ -262,6 +275,7 @@ router.patch('/:commentId', requireAuth, async (req, res, next) => {
     }
 
     comment.content = content.trim();
+    comment.editedAt = new Date();
     await comment.save();
 
     await comment.populate('authorId', 'username displayName avatarUrl');

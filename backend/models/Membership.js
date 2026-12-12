@@ -6,6 +6,16 @@ const membershipSchema = new mongoose.Schema({
   role: { type: String, enum: ['member', 'moderator'], default: 'member' },
   joinedAt: { type: Date, default: Date.now },
   favorite: { type: Boolean, default: false },
+  isApprovedContributor: { type: Boolean, default: false },
+  isBanned: { type: Boolean, default: false },
+  banType: { type: String, enum: ['temporary', 'permanent', null], default: null },
+  banExpiresAt: { type: Date, default: null },
+  banReason: { type: String, default: '' },
+  isMuted: { type: Boolean, default: false },
+  muteExpiresAt: { type: Date, default: null },
+  muteReason: { type: String, default: '' },
+  userFlair: { type: String, default: '' },
+  warningsCount: { type: Number, default: 0 },
 });
 
 membershipSchema.index({ communityId: 1, userId: 1 }, { unique: true });

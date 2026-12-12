@@ -6,7 +6,15 @@ import { postFlairs } from '../../services/postApi'
 
 const controlClass = 'min-h-9 rounded-lg border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-hover disabled:opacity-45'
 
-export default function PostList({ posts, account, user, empty, pageSize = 5, allowModeration, defaultSort, remote, enhanced = false }) {
+const MOD_FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'active', label: 'Active' },
+  { id: 'removed', label: 'Removed' },
+  { id: 'spam', label: 'Spam' },
+  { id: 'reported', label: 'Reported' },
+]
+
+export default function PostList({ posts, account, user, empty, pageSize = 5, allowModeration, defaultSort, remote, enhanced = false, modFilter, postFlairs: communityPostFlairs = [] }) {
   const sortId = useId()
   const query = usePostListQuery(defaultSort, enhanced)
   const { sort, changePage, period, flair, compact, setFilter } = query
@@ -47,9 +55,31 @@ export default function PostList({ posts, account, user, empty, pageSize = 5, al
             </select>
           </>
         )}
+        {allowModeration && modFilter && (
+          <div className="ml-auto flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter posts by moderation status">
+            {MOD_FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={modFilter.value === f.id}
+                onClick={() => {
+                  modFilter.onChange(f.id)
+                  if (page !== 1) changePage(1)
+                }}
+                className={`min-h-8 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+                  modFilter.value === f.id
+                    ? 'border-primary bg-primary text-white'
+                    : 'border-border bg-surface hover:bg-surface-hover'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="space-y-3">
-        {pagePosts.map((post) => <PostCard key={post.id} post={post} account={account} user={user} allowModeration={allowModeration} onChange={remote?.refresh} compact={enhanced && compact} onFlair={enhanced ? (tag) => setFilter('flair', tag) : undefined} />)}
+        {pagePosts.map((post) => <PostCard key={post.id} post={post} account={account} user={user} allowModeration={allowModeration} postFlairs={communityPostFlairs} onChange={remote?.refresh} compact={enhanced && compact} onFlair={enhanced ? (tag) => setFilter('flair', tag) : undefined} />)}
         {remote?.error && <p role="alert">{remote.error} <button type="button" className={controlClass} onClick={remote.refresh}>Retry</button></p>}
         {remote?.loading && <p role="status">Loading posts…</p>}
         {!pagePosts.length && !remote?.loading && !remote?.error && <p className="rounded-xl border border-border p-5 text-muted">{empty}</p>}

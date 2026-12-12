@@ -30,6 +30,7 @@ import PostEditorPage from './features/posts/PostEditorPage'
 // Community pages
 import Explore from './pages/Explore'
 import Community from './pages/community'
+import ModDashboardPage from './pages/ModDashboardPage'
 import CreateCommunityPopup from './components/create-community'
 
 // Other pages
@@ -100,6 +101,7 @@ function App() {
         <Route path="/communities/manage" element={<ManageCommunitiesPage />} />
         <Route path="/explore" element={<Navigate to="/communities" replace />} />
         <Route path="/community/:name" element={<Community />} />
+        <Route path="/r/:name" element={<Community />} />
 
         <Route path="/user/:username" element={<ProfilePage />} />
         <Route path="/profile/:username" element={<ProfileAlias />} />
@@ -114,6 +116,8 @@ function App() {
           <Route path="/chat" element={<ChatPage />} />
           <Route path="/feeds" element={<CustomFeedsPage />} />
           <Route path="/communities/create" element={<CreateCommunityPopup />} />
+          <Route path="/community/:name/mod" element={<ModDashboardPage />} />
+          <Route path="/r/:communityName/mod" element={<ModDashboardPage />} />
           <Route path="/create-community" element={<Navigate to="/communities/create" replace />} />
           <Route path="/settings/profile" element={<EditProfilePage />} />
           <Route path="/settings/display" element={<DisplayModePage />} />

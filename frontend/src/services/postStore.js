@@ -86,7 +86,6 @@ export function readPostData(snapshot) {
         : community
     }),
     comments,
-    messages: data?.messages ?? [],
   }
 }
 
@@ -102,7 +101,6 @@ export function getPostAccount(data, user) {
     votes: {},
     commentVotes: {},
     joined: [],
-    customFeeds: [],
     notifications: [],
     readSampleNotifications: [],
     adDraft: null,

@@ -27,6 +27,7 @@ export default function PostCard({
   user,
   account,
   allowModeration,
+  postFlairs = [],
   onChange,
   compact = false,
   onFlair,
@@ -77,10 +78,26 @@ export default function PostCard({
           {new Date(post.createdAt).toLocaleDateString()}
         </time>}
 
-        {post.edited && <span>Edited</span>}
+        {post.edited && <span className="rounded bg-surface-hover px-1.5 py-0.5 font-semibold">Edited</span>}
+        {post.status === 'spam' && <span className="rounded bg-red-500/15 px-1.5 py-0.5 font-semibold text-red-500">Spam</span>}
+        {(post.status === 'removed' || (post.isRemoved && post.status !== 'spam')) && (
+          <span className="rounded bg-red-500/15 px-1.5 py-0.5 font-semibold text-red-500">Removed</span>
+        )}
+        {allowModeration && post.status === 'approved' && (
+          <span className="rounded bg-green-500/15 px-1.5 py-0.5 font-semibold text-green-600">Approved</span>
+        )}
+        {allowModeration && post.reportCount > 0 && (
+          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-600">
+            {post.reportCount} Report{post.reportCount > 1 ? 's' : ''}
+          </span>
+        )}
+        {post.isPinned && <span className="rounded bg-green-500/15 px-1.5 py-0.5 font-semibold text-green-600">Pinned</span>}
+        {post.isLocked && <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-600">Locked</span>}
+        {post.isNsfw && <span className="rounded bg-red-500/15 px-1.5 py-0.5 font-semibold text-red-500">NSFW</span>}
+        {post.isSpoiler && <span className="rounded bg-surface-hover px-1.5 py-0.5 font-semibold">Spoiler</span>}
         {post.flair && (onFlair
-          ? <button type="button" onClick={() => onFlair(post.flair)} className="rounded-md bg-surface-hover px-2 py-1 font-semibold text-text hover:underline">{post.flair}</button>
-          : <span className="rounded-md bg-surface-hover px-2 py-1 font-semibold text-text">{post.flair}</span>)}
+          ? <button type="button" onClick={() => onFlair(post.flair)} className="rounded bg-primary/15 px-1.5 py-0.5 font-semibold text-primary hover:underline">{post.flair}</button>
+          : <span className="rounded bg-primary/15 px-1.5 py-0.5 font-semibold text-primary">{post.flair}</span>)}
       </div>
 
       <h2 className="mt-3 text-lg font-semibold wrap-break-word">
@@ -154,6 +171,7 @@ export default function PostCard({
           user={user}
           account={account}
           allowModeration={allowModeration}
+          postFlairs={postFlairs}
           onChange={onChange}
         />
       </div>

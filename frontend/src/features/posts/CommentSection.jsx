@@ -6,7 +6,7 @@ import { usePosts } from './usePosts'
 import CommentForm from './CommentForm'
 import CommentThread from './CommentThread'
 
-export default function CommentSection({ postId, isModerator }) {
+export default function CommentSection({ postId, isModerator, isLocked = false }) {
   const { user } = usePosts()
   const [comments, setComments] = useState([])
   const [loading, setLoading] = useState(true)
@@ -56,7 +56,11 @@ export default function CommentSection({ postId, isModerator }) {
         {commentCount} Comment{commentCount !== 1 ? 's' : ''}
       </h3>
 
-      {user ? (
+      {isLocked ? (
+        <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-medium text-amber-700 dark:text-amber-400">
+          Comments are locked on this post by a moderator. New comments cannot be posted.
+        </p>
+      ) : user ? (
         <CommentForm
           onSubmit={handleCreateComment}
           placeholder="What are your thoughts?"
