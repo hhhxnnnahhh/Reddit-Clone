@@ -1,173 +1,105 @@
-const express = require("express");
+
+const express = require('express');
 const router = express.Router();
 
-const drafts = [
-    {
-        id: "draft1",
-        authorId: "user1",
-        title: "Learning React",
-        content: "My notes about React...",
-        community: "webdev",
-        updatedAt: "2026-12-01"
-    },
-    {
-        id: "draft2",
-        authorId: "user1",
-        title: "My first project",
-        content: "I am planning to build...",
-        community: "programming",
-        updatedAt: "2026-12-02"
-    },
-    {
-        id: "draft3",
-        authorId: "user2",
-        title: "Machine learning ideas",
-        content: "Some ideas for a project...",
-        community: "MachineLearning",
-        updatedAt: "2026-12-03"
-    }
-];
+const { Draft } = require('../models/drafts');
+const { requireAuth } = require('../middleware/requireAuth');
 
-const users = [
-    { id: "user1", username: "SarahOssamaa" },
-    { id: "user2", username: "OmarDev" },
-    { id: "user3", username: "WebExplorer" }
-];
+// Convert MongoDB document to the format expected by the frontend.
+function formatDraft(draft) {
+  return {
+    id: draft._id.toString(),
+    title: draft.title,
+    content: draft.content,
+    community: draft.community,
+    updatedAt: draft.updatedAt.toISOString(),
+  };
+}
 
-router.get("/", (req, res) => {
-    const username = req.query.username;
+// GET /api/drafts
+// Retrieve drafts belonging to the logged-in user.
+router.get('/', requireAuth, async (req, res) => {
+  try {
+    const drafts = await Draft.find({ userId: req.user._id })
+      .sort({ updatedAt: -1 });
 
-    if (!username) {
-        return res.status(400).json({
-            message: "Username is required"
-        });
-    }
-
-    const user = users.find(
-        user => user.username.toLowerCase() === username.toLowerCase()
-    );
-
-    if (!user) {
-        return res.status(404).json({
-            message: "User not found"
-        });
-    }
-
-    const userDrafts = drafts.filter(
-        draft => draft.authorId === user.id
-    );
-
-    res.json(userDrafts);
+    res.json(drafts.map(formatDraft));
+  } catch (err) {
+    res.status(500).json({ message: 'Could not load drafts' });
+  }
 });
 
-router.delete("/:draftId", (req, res) => {
-    const draftId = req.params.draftId;
-    const username = req.query.username;
+// POST /api/drafts
+// Create a draft for the logged-in user.
+router.post('/', requireAuth, async (req, res) => {
+  try {
+    const { title, content, community } = req.body;
 
-    if (!username) {
-        return res.status(400).json({
-            message: "Username is required"
-        });
-    }
-
-    const user = users.find(
-        user => user.username.toLowerCase() === username.toLowerCase()
-    );
-
-    if (!user) {
-        return res.status(404).json({
-            message: "User not found"
-        });
-    }
-
-    const draftIndex = drafts.findIndex(
-        draft => draft.id === draftId && draft.authorId === user.id
-    );
-
-    if (draftIndex === -1) {
-        return res.status(404).json({
-            message: "Draft not found"
-        });
-    }
-
-    drafts.splice(draftIndex, 1);
-
-    res.json({
-        message: "Draft deleted successfully"
+    const draft = await Draft.create({
+      userId: req.user._id,
+      title: title || '',
+      content: content || '',
+      community: community || '',
     });
+
+    res.status(201).json(formatDraft(draft));
+  } catch (err) {
+    res.status(500).json({ message: 'Could not create draft' });
+  }
 });
 
-router.post("/", (req, res) => {
-    const username = req.query.username;
+// PUT /api/drafts/:draftId
+// Update a draft only if it belongs to the logged-in user.
+router.put('/:draftId', requireAuth, async (req, res) => {
+  try {
     const { title, content, community } = req.body;
 
-    if (!username) {
-        return res.status(400).json({
-            message: "Username is required"
-        });
-    }
-
-    const user = users.find(
-        user => user.username.toLowerCase() === username.toLowerCase()
-    );
-
-    if (!user) {
-        return res.status(404).json({
-            message: "User not found"
-        });
-    }
-
-    const newDraft = {
-        id: `draft${Date.now()}`,
-        authorId: user.id,
-        title: title || "",
-        content: content || "",
-        community: community || "",
-        updatedAt: new Date().toISOString()
-    };
-
-    drafts.push(newDraft);
-
-    res.status(201).json(newDraft);
-});
-
-router.put("/:draftId", (req, res) => {
-    const draftId = req.params.draftId;
-    const username = req.query.username;
-    const { title, content, community } = req.body;
-
-    if (!username) {
-        return res.status(400).json({
-            message: "Username is required"
-        });
-    }
-
-    const user = users.find(
-        user => user.username.toLowerCase() === username.toLowerCase()
-    );
-
-    if (!user) {
-        return res.status(404).json({
-            message: "User not found"
-        });
-    }
-
-    const draft = drafts.find(
-        draft => draft.id === draftId && draft.authorId === user.id
-    );
+    const draft = await Draft.findOne({
+      _id: req.params.draftId,
+      userId: req.user._id,
+    });
 
     if (!draft) {
-        return res.status(404).json({
-            message: "Draft not found"
-        });
+      return res.status(404).json({ message: 'Draft not found' });
     }
 
-    draft.title = title ?? draft.title;
-    draft.content = content ?? draft.content;
-    draft.community = community ?? draft.community;
-    draft.updatedAt = new Date().toISOString();
+    if (title !== undefined) draft.title = title;
+    if (content !== undefined) draft.content = content;
+    if (community !== undefined) draft.community = community;
 
-    res.json(draft);
+    await draft.save();
+
+    res.json(formatDraft(draft));
+  } catch (err) {
+    if (err.name === 'CastError') {
+      return res.status(400).json({ message: 'Invalid draft ID' });
+    }
+
+    res.status(500).json({ message: 'Could not update draft' });
+  }
+});
+
+// DELETE /api/drafts/:draftId
+// Delete a draft only if it belongs to the logged-in user.
+router.delete('/:draftId', requireAuth, async (req, res) => {
+  try {
+    const draft = await Draft.findOneAndDelete({
+      _id: req.params.draftId,
+      userId: req.user._id,
+    });
+
+    if (!draft) {
+      return res.status(404).json({ message: 'Draft not found' });
+    }
+
+    res.json({ message: 'Draft deleted successfully' });
+  } catch (err) {
+    if (err.name === 'CastError') {
+      return res.status(400).json({ message: 'Invalid draft ID' });
+    }
+
+    res.status(500).json({ message: 'Could not delete draft' });
+  }
 });
 
 module.exports = router;

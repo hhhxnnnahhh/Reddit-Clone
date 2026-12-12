@@ -1,154 +1,115 @@
 
-const express = require("express");
+const express = require('express');
 const router = express.Router();
+
 const { optionalAuth } = require('../middleware/requireAuth');
 const { searchCommunities } = require('../services/communityService');
+const { User } = require('../models/User');
+const { Post } = require('../models/Post');
 
-// Temporary mock users for search
-const users = [
-    {
-        id: "user1",
-        username: "SarahOssamaa",
-        displayName: "Sarah Ossama",
-        avatar: "",
-        bio: "Computer Engineering Student",
-        karma: 1250,
-        cakeDay: "September 2025",
-        createdAt: "2025-09-01"
-    },
-    {
-        id: "user2",
-        username: "OmarDev",
-        displayName: "Omar",
-        avatar: "",
-        bio: "Software Developer | React Enthusiast",
-        karma: 3400,
-        cakeDay: "January 2024",
-        createdAt: "2024-01-15"
-    },
-    {
-        id: "user3",
-        username: "WebExplorer",
-        displayName: "Web Explorer",
-        avatar: "",
-        bio: "Learning web development!",
-        karma: 560,
-        cakeDay: "March 2026",
-        createdAt: "2026-03-10"
-    }
-];
+// Search real MongoDB users.
+router.get('/users', async (req, res) => {
+  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
 
-// Search users by username or display name
-router.get("/users", (req, res) => {
-    const query = req.query.q;
+  if (!query) {
+    return res.json([]);
+  }
 
-    if (!query || !query.trim()) {
-        return res.json([]);
-    }
+  const users = await User.find({
+    $or: [
+      { username: { $regex: query, $options: 'i' } },
+      { displayName: { $regex: query, $options: 'i' } },
+    ],
+  })
+    .select('username displayName avatarUrl bio karma createdAt')
+    .sort({ username: 1 })
+    .limit(20)
+    .lean();
 
-    const searchText = query.trim().toLowerCase();
-
-    const results = users.filter((user) =>
-        user.username.toLowerCase().includes(searchText) ||
-        user.displayName.toLowerCase().includes(searchText)
-    );
-
-    res.json(results);
+  return res.json(
+    users.map((user) => ({
+      id: user._id.toString(),
+      username: user.username,
+      displayName: user.displayName || user.username,
+      avatar: user.avatarUrl || '',
+      avatarUrl: user.avatarUrl || '',
+      bio: user.bio || '',
+      karma: user.karma || 0,
+      createdAt: user.createdAt,
+    }))
+  );
 });
 
+// Search communities (already MongoDB-backed).
 router.get('/communities', optionalAuth, async (req, res) => {
-    const query = typeof req.query.q === 'string' ? req.query.q : '';
-    res.json(await searchCommunities(query, req.user?._id));
+  const query = typeof req.query.q === 'string' ? req.query.q : '';
+  return res.json(await searchCommunities(query, req.user?._id));
 });
 
+// General search: users, communities and posts.
+router.get('/', optionalAuth, async (req, res) => {
+  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
 
-// Temporary mock posts for general search
-const posts = [
-    {
-        id: "post1",
-        authorId: "user1",
-        community: "r/webdev",
-        title: "My first React project!",
-        content: "Just finished building my first React application.",
-        upvotes: 25,
-        commentsCount: 8,
-        createdAt: "2026-11-20"
-    },
-    {
-        id: "post2",
-        authorId: "user1",
-        community: "r/learnprogramming",
-        title: "What should I learn next?",
-        content: "I'm looking for recommendations.",
-        upvotes: 12,
-        commentsCount: 4,
-        createdAt: "2026-11-21"
-    },
-    {
-        id: "post3",
-        authorId: "user2",
-        community: "r/reactjs",
-        title: "Understanding React Router",
-        content: "Here are some things I learned about routing.",
-        upvotes: 45,
-        commentsCount: 10,
-        createdAt: "2026-11-22"
-    },
-    {
-        id: "post4",
-        authorId: "me-1",
-        community: "r/webdev",
-        title: "Building a Reddit clone for my web class",
-        content: "We are building the frontend with React, Tailwind and a mock API.",
-        upvotes: 18,
-        commentsCount: 5,
-        createdAt: "2026-11-22"
-    },
-    {
-        id: "post5",
-        authorId: "me-1",
-        community: "r/reactjs",
-        title: "How do you organize a React project with a team?",
-        content: "We split our project into feature folders. Any tips?",
-        upvotes: 9,
-        commentsCount: 3,
-        createdAt: "2026-11-24"
-    }
-];
-
-// General search across users, communities, and posts
-router.get("/", optionalAuth, async (req, res) => {
-    const query = typeof req.query.q === 'string' ? req.query.q : '';
-
-    if (!query || !query.trim()) {
-        return res.json({
-            users: [],
-            communities: [],
-            posts: []
-        });
-    }
-
-    const searchText = query.trim().toLowerCase();
-
-    const matchingUsers = users.filter((user) =>
-        user.username.toLowerCase().includes(searchText) ||
-        user.displayName.toLowerCase().includes(searchText)
-    );
-
-    const matchingCommunities = await searchCommunities(query, req.user?._id);
-
-    const matchingPosts = posts.filter((post) =>
-        post.title.toLowerCase().includes(searchText) ||
-        post.content.toLowerCase().includes(searchText) ||
-        post.community.toLowerCase().includes(searchText)
-    );
-
-    res.json({
-        users: matchingUsers,
-        communities: matchingCommunities,
-        posts: matchingPosts
+  if (!query) {
+    return res.json({
+      users: [],
+      communities: [],
+      posts: [],
     });
-});
+  }
 
+  const [users, communities, posts] = await Promise.all([
+    User.find({
+      $or: [
+        { username: { $regex: query, $options: 'i' } },
+        { displayName: { $regex: query, $options: 'i' } },
+      ],
+    })
+      .select('username displayName avatarUrl bio karma')
+      .limit(20)
+      .lean(),
+
+    searchCommunities(query, req.user?._id),
+
+    Post.find({
+      isRemoved: { $ne: true },
+      $or: [
+        { title: { $regex: query, $options: 'i' } },
+        { content: { $regex: query, $options: 'i' } },
+        { communityName: { $regex: query, $options: 'i' } },
+      ],
+    })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .populate('authorId', 'username displayName avatarUrl')
+      .lean(),
+  ]);
+
+  return res.json({
+    users: users.map((user) => ({
+      id: user._id.toString(),
+      username: user.username,
+      displayName: user.displayName || user.username,
+      avatar: user.avatarUrl || '',
+      avatarUrl: user.avatarUrl || '',
+      bio: user.bio || '',
+      karma: user.karma || 0,
+    })),
+
+    communities,
+
+    posts: posts.map((post) => ({
+      id: post._id.toString(),
+      title: post.title,
+      content: post.content || '',
+      authorId: post.authorId?._id?.toString() || null,
+      authorName: post.authorId?.username || '[deleted]',
+      community: `r/${post.communityName || ''}`,
+      upvotes: post.upvotes || 0,
+      commentsCount: post.commentsCount || 0,
+      createdAt: post.createdAt,
+    })),
+  });
+});
 
 module.exports = router;

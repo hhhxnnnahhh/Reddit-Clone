@@ -1,194 +1,185 @@
 
-const express = require("express");
+const express = require('express');
 const router = express.Router();
 
-// Temporary mock users
-const users = [
-    {
-        id: "user1",
-        username: "SarahOssamaa",
-        displayName: "Sarah Ossama",
-        avatar: "",
-        bio: "Computer Engineering Student",
-        karma: 1250,
-        cakeDay: "September 2025",
-        createdAt: "2025-09-01"
-    },
-    {
-        id: "user2",
-        username: "OmarDev",
-        displayName: "Omar",
-        avatar: "",
-        bio: "Software Developer | React Enthusiast",
-        karma: 3400,
-        cakeDay: "January 2024",
-        createdAt: "2024-01-15"
-    },
-    {
-        id: "user3",
-        username: "WebExplorer",
-        displayName: "Web Explorer",
-        avatar: "",
-        bio: "Learning web development!",
-        karma: 560,
-        cakeDay: "March 2026",
-        createdAt: "2026-03-10"
-    }
-];
+const { User } = require('../models/User');
+const { Post } = require('../models/Post');
+const { Comment } = require('../models/Comment');
+const { CommentVote } = require('../models/CommentVote');
+const { Community } = require('../models/Community');
 
-// GET a user's public profile by username
-router.get("/:username", (req, res) => {
-    const username = req.params.username;
+function formatUser(user) {
+  const createdAt = user.createdAt;
 
-    const user = users.find(
-        (user) => user.username.toLowerCase() === username.toLowerCase()
-    );
+  return {
+    id: user._id.toString(),
+    username: user.username,
+    displayName: user.displayName || user.username,
+    avatar: user.avatarUrl || '',
+    avatarUrl: user.avatarUrl || '',
+    bio: user.bio || '',
+    karma: user.karma || 0,
+    cakeDay: createdAt
+      ? new Date(createdAt).toLocaleDateString('en-US', {
+          month: 'long',
+          year: 'numeric',
+        })
+      : '',
+    createdAt,
+  };
+}
 
-    if (!user) {
-        return res.status(404).json({
-            message: "User not found"
-        });
-    }
+// GET /api/users/:username
+// Get a real public profile from MongoDB.
+router.get('/:username', async (req, res) => {
+  const user = await User.findOne({
+    username: { $regex: `^${req.params.username}$`, $options: 'i' },
+  }).select('username displayName avatarUrl bio karma createdAt');
 
-    res.json(user);
+  if (!user) {
+    return res.status(404).json({ message: 'User not found' });
+  }
+
+  return res.json(formatUser(user));
 });
 
+// GET /api/users/:username/posts
+// Get posts written by this user.
+router.get('/:username/posts', async (req, res) => {
+  const user = await User.findOne({
+    username: { $regex: `^${req.params.username}$`, $options: 'i' },
+  }).select('_id');
 
-const posts = [
-    {
-        id: "post1",
-        authorId: "user1",
-        community: "r/webdev",
-        title: "My first React project!",
-        content: "Just finished building my first React application.",
-        upvotes: 25,
-        commentsCount: 8,
-        createdAt: "2026-11-20"
-    },
-    {
-        id: "post2",
-        authorId: "user1",
-        community: "r/learnprogramming",
-        title: "What should I learn next?",
-        content: "I'm looking for recommendations.",
-        upvotes: 12,
-        commentsCount: 4,
-        createdAt: "2026-11-21"
-    },
-    {
-        id: "post3",
-        authorId: "user2",
-        community: "r/reactjs",
-        title: "Understanding React Router",
-        content: "Here are some things I learned about routing.",
-        upvotes: 45,
-        commentsCount: 10,
-        createdAt: "2026-11-22"
-    },
-    {
-        id: "post4",
-        authorId: "me-1",
-        community: "r/webdev",
-        title: "Building a Reddit clone for my web class",
-        content: "We are building the frontend with React, Tailwind and a mock API.",
-        upvotes: 18,
-        commentsCount: 5,
-        createdAt: "2026-11-22"
-    },
-    {
-        id: "post5",
-        authorId: "me-1",
-        community: "r/reactjs",
-        title: "How do you organize a React project with a team?",
-        content: "We split our project into feature folders. Any tips?",
-        upvotes: 9,
-        commentsCount: 3,
-        createdAt: "2026-11-24"
-    }
-];
+  if (!user) {
+    return res.status(404).json({ message: 'User not found' });
+  }
 
+  const posts = await Post.find({
+    $or: [
+      { authorId: user._id },
+      { author: user._id, authorId: { $exists: false } },
+    ],
+    isRemoved: { $ne: true },
+  })
+    .sort({ createdAt: -1 })
+    .populate('authorId', 'username displayName avatarUrl')
+    .populate('communityId', 'name avatar')
+    .lean();
 
-const comments = [
-    {
-        id: "comment1",
-        authorId: "user1",
-        postId: "post3",
-        content: "This explanation of React Router was really helpful!",
-        createdAt: "2026-11-23"
-    },
-    {
-        id: "comment2",
-        authorId: "user1",
-        postId: "post3",
-        content: "I finally understand how routes work now.",
-        createdAt: "2026-11-24"
-    },
-    {
-        id: "comment3",
-        authorId: "user2",
-        postId: "post1",
-        content: "Great work on your first project!",
-        createdAt: "2026-11-22"
-    },
-    {
-        id: "comment4",
-        authorId: "me-1",
-        postId: "post3",
-        content: "Thanks for the routing explanation, it helped with our class project.",
-        createdAt: "2026-11-23"
-    },
-    {
-        id: "comment5",
-        authorId: "me-1",
-        postId: "post1",
-        content: "Congrats on finishing your first React app!",
-        createdAt: "2026-11-24"
-    }
-];
+  const results = posts.map((post) => ({
+    id: post._id.toString(),
+    title: post.title,
+    content: post.content || '',
+    authorId: (post.authorId?._id || post.authorId || post.author)?.toString(),
+    author: post.authorId
+      ? {
+          id: post.authorId._id.toString(),
+          username: post.authorId.username,
+          displayName: post.authorId.displayName,
+          avatarUrl: post.authorId.avatarUrl,
+        }
+      : null,
+    communityId: (post.communityId?._id || post.communityId || post.community)?.toString(),
+    community: post.communityName
+      ? `r/${post.communityName.replace(/^r\//, '')}`
+      : post.communityId?.name
+        ? `r/${post.communityId.name}`
+        : null,
+    communityName: post.communityName || post.communityId?.name || '',
+    upvotes: post.upvotes || 0,
+    downvotes: post.downvotes || 0,
+    commentsCount: post.commentsCount || 0,
+    createdAt: post.createdAt,
+    updatedAt: post.updatedAt,
+    fromApi: true,
+  }));
 
-
-router.get("/:username/posts", (req, res) => {
-    const username = req.params.username;
-
-    const user = users.find(
-        (user) => user.username.toLowerCase() === username.toLowerCase()
-    );
-
-    if (!user) {
-        return res.status(404).json({
-            message: "User not found"
-        });
-    }
-
-    const userPosts = posts.filter(
-        (post) => post.authorId === user.id
-    );
-
-    res.json(userPosts);
+  return res.json(results);
 });
 
+// GET /api/users/:username/comments
+// Get comments written by this user, with their parent post.
+router.get('/:username/comments', async (req, res) => {
+  const user = await User.findOne({
+    username: { $regex: `^${req.params.username}$`, $options: 'i' },
+  }).select('_id username displayName avatarUrl');
 
-router.get("/:username/comments", (req, res) => {
-    const username = req.params.username;
+  if (!user) {
+    return res.status(404).json({ message: 'User not found' });
+  }
 
-    const user = users.find(
-        (user) => user.username.toLowerCase() === username.toLowerCase()
-    );
+  const comments = await Comment.find({
+    authorId: user._id,
+    isDeleted: { $ne: true },
+    isRemoved: { $ne: true },
+  })
+    .sort({ createdAt: -1 })
+    .populate('postId', 'title communityName communityId')
+    .lean();
 
-    if (!user) {
-        return res.status(404).json({
-            message: "User not found"
-        });
-    }
+  const commentIds = comments.map((comment) => comment._id);
 
-    const userComments = comments.filter(
-        (comment) => comment.authorId === user.id
-    );
+  const scores = await CommentVote.aggregate([
+    { $match: { commentId: { $in: commentIds } } },
+    {
+      $group: {
+        _id: '$commentId',
+        score: { $sum: '$value' },
+      },
+    },
+  ]);
 
-    res.json(userComments);
+  const scoreById = new Map(
+    scores.map((entry) => [entry._id.toString(), entry.score])
+  );
+
+  const communityIds = comments
+    .map((comment) => comment.postId?.communityId)
+    .filter(Boolean);
+
+  const communities = await Community.find({
+    _id: { $in: communityIds },
+  }).select('name avatar').lean();
+
+  const communityById = new Map(
+    communities.map((community) => [community._id.toString(), community])
+  );
+
+  return res.json(
+    comments.map((comment) => {
+      const post = comment.postId;
+      const community = post?.communityId
+        ? communityById.get(post.communityId.toString())
+        : null;
+
+      return {
+        _id: comment._id.toString(),
+        id: comment._id.toString(),
+        content: comment.content,
+        body: comment.content,
+        author: {
+          _id: user._id.toString(),
+          username: user.username,
+          displayName: user.displayName,
+          avatarUrl: user.avatarUrl,
+        },
+        postId: post?._id?.toString() || null,
+        post: post
+          ? {
+              _id: post._id.toString(),
+              title: post.title,
+              communityName: post.communityName || community?.name || '',
+              community: {
+                name: post.communityName || community?.name || '',
+                avatar: community?.avatar || '',
+              },
+            }
+          : null,
+        score: scoreById.get(comment._id.toString()) || 0,
+        createdAt: comment.createdAt,
+      };
+    })
+  );
 });
-
-
-
 
 module.exports = router;
