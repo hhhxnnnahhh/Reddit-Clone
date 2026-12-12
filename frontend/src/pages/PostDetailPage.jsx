@@ -250,6 +250,7 @@ export default function PostDetailPage({
       <CommentSection
         postId={post.id}
         isModerator={isModerator}
+        isLocked={Boolean(post.isLocked)}
       />
 
     </main>

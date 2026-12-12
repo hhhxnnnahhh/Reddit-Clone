@@ -5,7 +5,15 @@ import PostCard from './PostCard'
 
 const controlClass = 'min-h-9 rounded-lg border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-hover disabled:opacity-45'
 
-export default function PostList({ posts, account, user, empty, pageSize = 5, allowModeration, defaultSort, remote }) {
+const MOD_FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'active', label: 'Active' },
+  { id: 'removed', label: 'Removed' },
+  { id: 'spam', label: 'Spam' },
+  { id: 'reported', label: 'Reported' },
+]
+
+export default function PostList({ posts, account, user, empty, pageSize = 5, allowModeration, defaultSort, remote, modFilter, postFlairs = [] }) {
   const sortId = useId()
   const query = usePostListQuery(defaultSort)
   const { sort, changePage } = query
@@ -18,15 +26,37 @@ export default function PostList({ posts, account, user, empty, pageSize = 5, al
 
   return (
     <div>
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <label className="text-sm text-muted" htmlFor={sortId}>Sort by</label>
         <select id={sortId} value={sort} onChange={(e) => changePage(1, e.target.value)} className={controlClass}>
           <option value="new">New</option>
           <option value="top">Top</option>
         </select>
+        {allowModeration && modFilter && (
+          <div className="ml-auto flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter posts by moderation status">
+            {MOD_FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={modFilter.value === f.id}
+                onClick={() => {
+                  modFilter.onChange(f.id)
+                  if (page !== 1) changePage(1)
+                }}
+                className={`min-h-8 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+                  modFilter.value === f.id
+                    ? 'border-primary bg-primary text-white'
+                    : 'border-border bg-surface hover:bg-surface-hover'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="space-y-3">
-        {pagePosts.map((post) => <PostCard key={post.id} post={post} account={account} user={user} allowModeration={allowModeration} onChange={remote?.refresh} />)}
+        {pagePosts.map((post) => <PostCard key={post.id} post={post} account={account} user={user} allowModeration={allowModeration} postFlairs={postFlairs} onChange={remote?.refresh} />)}
         {remote?.error && <p role="alert">{remote.error} <button type="button" className={controlClass} onClick={remote.refresh}>Retry</button></p>}
         {remote?.loading && <p role="status">Loading posts…</p>}
         {!pagePosts.length && !remote?.loading && !remote?.error && <p className="rounded-xl border border-border p-5 text-muted">{empty}</p>}

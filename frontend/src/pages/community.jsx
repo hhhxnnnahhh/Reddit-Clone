@@ -1,17 +1,25 @@
 import { useState, useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PostList from '../features/posts/PostList'
-import { usePosts } from '../features/posts/usePosts'
-import { useCommunityApi, useCommunityRequest } from '../features/communities/useCommunities'
+import { usePostListQuery } from '../features/posts/usePosts'
+import { useAuth } from '../features/auth/AuthContext'
+import { refreshCommunities, useCommunityRequest } from '../features/communities/useCommunities'
 import { CommunityMembership } from '../features/communities/CommunityCard'
-import { postAccountId } from '../services/postStore'
+import { livePost } from '../services/postApi'
 
 const buttonClass = 'inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-sm font-semibold hover:bg-surface-hover'
 
-function CommunityContent({ community, posts, user, account }) {
+function CommunityContent({ community, user }) {
   const [modMode, setModMode] = useState(false)
-  const isModerator = Boolean(user) && (community.isModerator ?? community.moderatorId === postAccountId(user))
-  const visible = posts.filter((post) => post.community === `r/${community.name}` && (modMode || !account.hidden.includes(post.id)))
+  const [modStatus, setModStatus] = useState('all')
+  const { page, sort } = usePostListQuery('new')
+  const isModerator = Boolean(user && community.isModerator)
+  const modParams = isModerator && modMode ? `&includeRemoved=true&status=${modStatus}` : ''
+  const postsEndpoint = `/communities/${encodeURIComponent(community.name)}/posts?sort=${sort}&page=${page}&limit=5${modParams}`
+  const postsRequest = useCommunityRequest(postsEndpoint, user?.id)
+  const posts = (postsRequest.data?.posts ?? []).map(livePost)
+  const postFlairs = postsRequest.data?.community?.postFlairs ?? community.postFlairs ?? []
+  const memberCount = community.membersCount ?? community.members ?? 0
 
   useEffect(() => {
     if (!community?.name) return
@@ -43,50 +51,49 @@ function CommunityContent({ community, posts, user, account }) {
             <h1 className="text-2xl font-bold wrap-break-word">r/{community.name}</h1>
           </div>
           <p className="wrap-break-word text-muted">{community.description}</p>
-          <p className="text-sm text-muted">{community.members.toLocaleString()} members</p>
+          <p className="text-sm text-muted">{memberCount.toLocaleString()} members</p>
           <div className="flex flex-wrap items-start gap-2">
-            <CommunityMembership community={community} user={user} account={account} />
+            <CommunityMembership community={community} user={user} />
             {user && <Link className={buttonClass} to={`/submit?community=${encodeURIComponent(community.name)}`}>Create post</Link>}
             {isModerator && (
-              <button className={buttonClass} type="button" aria-pressed={modMode} onClick={() => setModMode(!modMode)}>
-                {modMode ? 'Exit moderator mode' : 'Moderator mode'}
-              </button>
+              <>
+                <button className={buttonClass} type="button" aria-pressed={modMode} onClick={() => setModMode(!modMode)}>
+                  {modMode ? 'Exit moderator mode' : 'Moderator mode'}
+                </button>
+                <Link className={buttonClass} to={`/r/${encodeURIComponent(community.name)}/mod`}>
+                  Mod Dashboard
+                </Link>
+              </>
             )}
           </div>
         </div>
       </header>
-      {useCommunityApi && <CommunityDatabasePosts name={community.name} userId={user?.id} hasLocalPosts={visible.length > 0} />}
-      {(!useCommunityApi || visible.length > 0) && <PostList posts={visible} account={account} user={user} allowModeration={isModerator && modMode} empty="There are no visible posts in this community." />}
+      <PostList
+        posts={posts}
+        user={user}
+        allowModeration={isModerator && modMode}
+        postFlairs={postFlairs}
+        modFilter={isModerator && modMode ? { value: modStatus, onChange: setModStatus } : null}
+        empty="There are no visible posts in this community."
+        remote={{
+          loading: postsRequest.loading,
+          error: postsRequest.error,
+          pagination: postsRequest.data?.pagination,
+          refresh: refreshCommunities,
+        }}
+      />
     </section>
-  )
-}
-
-function CommunityDatabasePosts({ name, userId, hasLocalPosts }) {
-  const { data, loading, error } = useCommunityRequest(`/communities/${encodeURIComponent(name)}/posts`, userId)
-  if (loading) return <p role="status">Loading community posts...</p>
-  if (error) return <p role="alert">{error}</p>
-  if (!data?.posts.length) return hasLocalPosts ? null : <p className="text-muted">No published posts yet.</p>
-  return (
-    <ul className="space-y-2" aria-label="Published community posts">
-      {data.posts.map((post) => (
-        <li key={post.id} className="rounded-xl border border-border bg-surface p-4">
-          <Link className="font-semibold hover:underline" to={`/post/${post.id}`}>{post.title}</Link>
-        </li>
-      ))}
-    </ul>
   )
 }
 
 export default function Community() {
   const { name } = useParams()
-  const { posts, communities, account, user } = usePosts()
-  const { data, error, loading } = useCommunityRequest(`/communities/${encodeURIComponent(name)}`, user?.id)
-  const community = useCommunityApi ? data : communities.find((item) => item.name.toLowerCase() === name.toLowerCase())
+  const { user } = useAuth()
+  const { data: community, error, loading } = useCommunityRequest(`/communities/${encodeURIComponent(name)}`, user?.id)
 
   if (loading) return <p role="status">Loading community...</p>
   if (error) return <p role="alert">{error}</p>
-
   if (!community) return <p role="alert">Community not found.</p>
 
-  return <CommunityContent key={community.id} community={community} posts={posts} user={user} account={account} />
+  return <CommunityContent key={community.id} community={community} user={user} />
 }

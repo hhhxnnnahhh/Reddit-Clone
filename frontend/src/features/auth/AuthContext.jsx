@@ -1,10 +1,36 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { saveSession, getSavedUser, updateSavedUser, clearSession } from './authStorage'
+import api from '../../shared/api'
 
 const AuthContext = createContext()
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(getSavedUser())
+  const [user, setUser] = useState(() => {
+    const token = localStorage.getItem('token')
+    if (!token || !token.includes('.')) {
+      clearSession()
+      return null
+    }
+    return getSavedUser()
+  })
+
+  useEffect(() => {
+    const token = localStorage.getItem('token')
+    if (!token || !token.includes('.')) return
+    api.get('/me')
+      .then(({ data }) => {
+        if (data?.user) {
+          updateSavedUser(data.user)
+          setUser(data.user)
+        }
+      })
+      .catch((err) => {
+        if (err.response?.status === 401) {
+          clearSession()
+          setUser(null)
+        }
+      })
+  }, [])
 
   function login(token, loggedInUser) {
     saveSession(token, loggedInUser)

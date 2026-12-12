@@ -8,6 +8,7 @@ import CommentThread from './CommentThread'
 export default function CommentSection({
   postId,
   isModerator,
+  isLocked = false,
 }) {
   const { comments: allComments, user } = usePosts()
 
@@ -32,7 +33,11 @@ export default function CommentSection({
         {commentCount} Comment{commentCount !== 1 ? 's' : ''}
       </h3>
 
-      {user ? (
+      {isLocked ? (
+        <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm font-medium text-amber-700 dark:text-amber-400">
+          Comments are locked on this post by a moderator. New comments cannot be posted.
+        </p>
+      ) : user ? (
         <CommentForm
           onSubmit={(content) => createComment(postId, content)}
           placeholder="What are your thoughts?"

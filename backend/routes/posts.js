@@ -35,7 +35,7 @@ router.post('/:postId/vote', requireAuth, async (req, res, next) => {
       return res.status(400).json({ message: 'Vote value must be 1, -1, or 0' });
     }
 
-    const post = await Post.findOne({ _id: postId, isRemoved: false });
+    const post = await Post.findOne({ _id: postId, isRemoved: { $ne: true } });
     if (!post) {
       return res.status(404).json({ message: 'Post not found' });
     }

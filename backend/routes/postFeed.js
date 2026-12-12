@@ -4,6 +4,9 @@ const { Post } = require('../models/Post');
 const { Community } = require('../models/Community');
 const { User } = require('../models/User');
 const { Vote } = require('../models/Vote');
+const { Membership } = require('../models/Membership');
+const { Report } = require('../models/Report');
+const { ModLog } = require('../models/ModLog');
 const { optionalAuth, requireAuth } = require('../middleware/requireAuth');
 const { findCommunityByName } = require('../middleware/requireModerator');
 
@@ -45,6 +48,12 @@ function publicPost(post, author, community, userId, userVote = 0) {
     userVote,
     saved: hasPreference(post.savedBy),
     hidden: hasPreference(post.hiddenBy),
+    status: post.status || (post.isRemoved ? 'removed' : 'active'),
+    isLocked: Boolean(post.isLocked),
+    isPinned: Boolean(post.isPinned),
+    isNsfw: Boolean(post.isNsfw),
+    isSpoiler: Boolean(post.isSpoiler),
+    flair: post.flair || '',
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
   };
@@ -152,12 +161,62 @@ router.post('/', requireAuth, async (req, res) => {
     : await findCommunityByName(community.trim().replace(/^r\//i, ''));
   if (!selected) return res.status(404).json({ message: 'Community not found' });
 
+  const membership = await Membership.findOne({ communityId: selected._id, userId: req.user._id }).lean();
+  if (membership?.isBanned && (!membership.banExpiresAt || new Date(membership.banExpiresAt) > new Date())) {
+    return res.status(403).json({ message: membership.banReason ? `Banned from r/${selected.name}: ${membership.banReason}` : `You are banned from r/${selected.name}.` });
+  }
+  if (membership?.isMuted && (!membership.muteExpiresAt || new Date(membership.muteExpiresAt) > new Date())) {
+    return res.status(403).json({ message: `You are muted in r/${selected.name}.` });
+  }
+
+  // Automated Keyword & Safety Filters
+  const filters = selected.safetyFilters || {};
+  const textToCheck = `${fields.title} ${fields.content || ''}`.toLowerCase();
+  const hitWord = (filters.bannedWords || []).find((w) => w && textToCheck.includes(String(w).toLowerCase()));
+  const userAgeDays = Math.floor((Date.now() - new Date(req.user.createdAt).getTime()) / 86400000);
+  const belowAge = (filters.minAccountAgeDays || 0) > 0 && userAgeDays < filters.minAccountAgeDays;
+  const belowKarma = (filters.minKarma || 0) > 0 && (req.user.karma || 0) < filters.minKarma;
+
+  let filterReason = '';
+  if (hitWord) filterReason = `Matched banned keyword: "${hitWord}"`;
+  else if (belowAge) filterReason = `Account age (${userAgeDays}d) below minimum (${filters.minAccountAgeDays}d)`;
+  else if (belowKarma) filterReason = `Account karma (${req.user.karma || 0}) below minimum (${filters.minKarma})`;
+
+  const autoRemove = Boolean(filterReason && filters.action === 'remove');
+  const autoFlag = Boolean(filterReason && filters.action !== 'remove');
+
   const post = await Post.create({
     ...fields,
     authorId: req.user._id,
     communityId: selected._id,
     communityName: selected.name,
+    ...(autoRemove ? { status: 'removed', isRemoved: true, removalReason: filterReason, removedAt: new Date() } : {}),
+    ...(autoFlag ? { autoFlagged: true, autoFlagReason: filterReason } : {}),
   });
+
+  if (autoFlag) {
+    await Report.create({
+      communityId: selected._id,
+      targetType: 'post',
+      targetId: post._id,
+      reporterId: req.user._id,
+      reason: 'AutoMod Safety Filter',
+      details: filterReason,
+      status: 'open',
+    });
+  }
+  if (filterReason) {
+    await ModLog.create({
+      communityId: selected._id,
+      moderatorId: null,
+      action: autoRemove ? 'auto_remove' : 'auto_flag',
+      targetType: 'post',
+      targetId: String(post._id),
+      targetLabel: post.title,
+      reason: filterReason,
+    });
+  }
+
   return res.status(201).json({ post: publicPost(post, req.user) });
 });
 
@@ -201,7 +260,7 @@ router.patch('/:postId', requireAuth, async (req, res) => {
   if (Object.keys(errors).length || !Object.keys(fields).length) {
     return res.status(400).json({ message: 'Provide a valid title or content to edit.', errors });
   }
-  return updateOwnedPost(req, res, fields);
+  return updateOwnedPost(req, res, { ...fields, editedAt: new Date() });
 });
 
 router.delete('/:postId', requireAuth, async (req, res) => {

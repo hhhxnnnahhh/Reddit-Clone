@@ -76,7 +76,7 @@ async function listVotedPosts(req, res, voteValue, next) {
     const rawLimit = Number.parseInt(req.query.limit, 10) || 10;
     const limit = Math.min(50, Math.max(1, rawLimit));
 
-    const visiblePostIds = await Post.find({ isRemoved: false }).distinct('_id');
+    const visiblePostIds = await Post.find({ isRemoved: { $ne: true } }).distinct('_id');
     const voteFilter = {
       userId: req.user._id,
       value: voteValue,
@@ -99,16 +99,40 @@ async function listVotedPosts(req, res, voteValue, next) {
       Vote.countDocuments(voteFilter),
     ]);
 
+    const userIdStr = req.user._id.toString();
     const posts = votes
       .filter((v) => v.postId)
-      .map((v) => ({
-        ...v.postId,
-        id: v.postId._id.toString(),
-        author: v.postId.authorId || null,
-        community: v.postId.communityId || null,
-        userVote: voteValue,
-        votedAt: v.updatedAt,
-      }));
+      .map((v) => {
+        const post = v.postId;
+        const authorDoc = post.authorId && typeof post.authorId === 'object' ? post.authorId : null;
+        const communityDoc = post.communityId && typeof post.communityId === 'object' ? post.communityId : null;
+        const communityName = post.communityName ?? communityDoc?.name ?? null;
+        return {
+          id: post._id.toString(),
+          title: post.title,
+          content: post.content ?? post.body ?? '',
+          authorId: authorDoc?._id?.toString() ?? post.authorId?.toString() ?? null,
+          authorName: authorDoc?.username ?? '[deleted]',
+          author: authorDoc ? {
+            id: authorDoc._id.toString(),
+            username: authorDoc.username,
+            displayName: authorDoc.displayName,
+            avatarUrl: authorDoc.avatarUrl,
+          } : null,
+          communityId: communityDoc?._id?.toString() ?? post.communityId?.toString() ?? null,
+          community: communityName ? `r/${communityName.replace(/^r\//, '')}` : null,
+          communityName,
+          upvotes: post.upvotes ?? Math.max(0, post.score ?? 0),
+          downvotes: post.downvotes ?? Math.max(0, -(post.score ?? 0)),
+          commentsCount: post.commentsCount ?? post.commentCount ?? 0,
+          saved: Boolean(post.savedBy?.some((id) => id.toString() === userIdStr)),
+          hidden: Boolean(post.hiddenBy?.some((id) => id.toString() === userIdStr)),
+          userVote: voteValue,
+          votedAt: v.updatedAt,
+          createdAt: post.createdAt,
+          updatedAt: post.updatedAt,
+        };
+      });
 
     return res.json({
       posts,

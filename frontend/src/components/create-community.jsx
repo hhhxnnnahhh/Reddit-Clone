@@ -180,8 +180,11 @@ function CreateCommunityPopup({ onClose, onCreate }) {
               <button className="btn-secondary" onClick={() => setStep(1)}>
                 Back
               </button>
-              <button className="btn-primary" onClick={() => setStep(3)}>
-                Next
+              <button className="btn-secondary" onClick={() => setStep(3)}>
+                Optional: Style
+              </button>
+              <button className="btn-primary" onClick={handleSubmit} disabled={saving || !name.trim() || !description.trim()}>
+                {saving ? "Creating..." : "Create Community"}
               </button>
             </div>
           </>
@@ -189,12 +192,12 @@ function CreateCommunityPopup({ onClose, onCreate }) {
 
         {step === 3 && (
           <>
-            <h2>Style your community</h2>
-            <p>Add a banner and icon to make it unique!</p>
+            <h2>Style your community (Optional)</h2>
+            <p>Add a banner and icon to make it unique, or create right away.</p>
 
             <div className="style-form">
               <div className="form-group">
-                <label className="form-label">Upload Avatar</label>
+                <label className="form-label">Upload Avatar (Optional)</label>
                 <input
                   type="file"
                   accept="image/*"
@@ -204,7 +207,7 @@ function CreateCommunityPopup({ onClose, onCreate }) {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Upload Banner</label>
+                <label className="form-label">Upload Banner (Optional)</label>
                 <input
                   type="file"
                   accept="image/*"

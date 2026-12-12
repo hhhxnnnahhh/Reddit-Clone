@@ -6,6 +6,8 @@ const { Post } = require('../models/Post');
 const { Comment } = require('../models/Comment');
 const { Vote } = require('../models/Vote');
 const { User } = require('../models/User');
+const { ModLog } = require('../models/ModLog');
+const { Report } = require('../models/Report');
 const { requireAuth, optionalAuth } = require('../middleware/requireAuth');
 const {
   requireModerator,
@@ -44,13 +46,32 @@ router.get('/:name/posts', optionalAuth, async (req, res, next) => {
     const { page, limit } = parsePagination(req.query);
 
     const filter = { communityId: community._id };
-    if (!(isModerator && req.query.includeRemoved === 'true')) {
-      filter.isRemoved = false;
+    const statusFilter = typeof req.query.status === 'string' ? req.query.status : 'all';
+    if (isModerator && req.query.includeRemoved === 'true') {
+      if (statusFilter === 'active') {
+        filter.isRemoved = { $ne: true };
+      } else if (statusFilter === 'removed') {
+        filter.$or = [{ status: 'removed' }, { isRemoved: true, status: { $ne: 'spam' } }];
+      } else if (statusFilter === 'spam') {
+        filter.status = 'spam';
+      } else if (statusFilter === 'reported') {
+        const reportedIds = await Report.find({
+          communityId: community._id,
+          targetType: 'post',
+          status: 'open',
+        }).distinct('targetId');
+        filter._id = { $in: reportedIds };
+      }
+    } else {
+      filter.isRemoved = { $ne: true };
+      if (req.user) {
+        filter.hiddenBy = { $ne: req.user._id };
+      }
     }
 
     const [posts, totalPosts] = await Promise.all([
       Post.find(filter)
-        .sort(SORT_OPTIONS[sortKey])
+        .sort({ isPinned: -1, ...SORT_OPTIONS[sortKey] })
         .skip((page - 1) * limit)
         .limit(limit)
         .populate('authorId', 'username displayName avatarUrl')
@@ -59,21 +80,59 @@ router.get('/:name/posts', optionalAuth, async (req, res, next) => {
     ]);
 
     let voteMap = new Map();
-    if (req.user && posts.length > 0) {
-      const postIds = posts.map((p) => p._id);
-      const votes = await Vote.find({
-        userId: req.user._id,
-        postId: { $in: postIds },
-      }).lean();
+    let reportCountMap = new Map();
+    const postIds = posts.map((p) => p._id);
+    if (postIds.length > 0) {
+      const [votes, reportCounts] = await Promise.all([
+        req.user ? Vote.find({ userId: req.user._id, postId: { $in: postIds } }).lean() : [],
+        Report.aggregate([
+          { $match: { communityId: community._id, targetType: 'post', targetId: { $in: postIds }, status: 'open' } },
+          { $group: { _id: '$targetId', count: { $sum: 1 } } },
+        ]),
+      ]);
       voteMap = new Map(votes.map((v) => [v.postId.toString(), v.value]));
+      reportCountMap = new Map(reportCounts.map((r) => [r._id.toString(), r.count]));
     }
 
-    const formattedPosts = posts.map((post) => ({
-      ...post,
-      id: post._id.toString(),
-      author: post.authorId || null,
-      userVote: voteMap.get(post._id.toString()) || 0,
-    }));
+    const formattedPosts = posts.map((post) => {
+      const authorDoc = post.authorId && typeof post.authorId === 'object' ? post.authorId : null;
+      const authorIdStr = authorDoc?._id?.toString() ?? post.authorId?.toString() ?? post.author?.toString() ?? null;
+      const userIdStr = req.user?._id?.toString();
+      return {
+        id: post._id.toString(),
+        title: post.title,
+        content: post.content ?? post.body ?? '',
+        authorId: authorIdStr,
+        authorName: authorDoc?.username ?? '[deleted]',
+        author: authorDoc ? {
+          id: authorDoc._id.toString(),
+          username: authorDoc.username,
+          displayName: authorDoc.displayName,
+          avatarUrl: authorDoc.avatarUrl,
+        } : null,
+        communityId: community._id.toString(),
+        community: `r/${community.name}`,
+        communityName: community.name,
+        upvotes: post.upvotes ?? Math.max(0, post.score ?? 0),
+        downvotes: post.downvotes ?? Math.max(0, -(post.score ?? 0)),
+        commentsCount: post.commentsCount ?? post.commentCount ?? 0,
+        userVote: voteMap.get(post._id.toString()) || 0,
+        saved: Boolean(userIdStr && post.savedBy?.some((id) => id.toString() === userIdStr)),
+        hidden: Boolean(userIdStr && post.hiddenBy?.some((id) => id.toString() === userIdStr)),
+        isRemoved: Boolean(post.isRemoved),
+        status: post.status || (post.isRemoved ? 'removed' : 'active'),
+        isLocked: Boolean(post.isLocked),
+        isPinned: Boolean(post.isPinned),
+        isNsfw: Boolean(post.isNsfw),
+        isSpoiler: Boolean(post.isSpoiler),
+        flair: post.flair || '',
+        edited: Boolean(post.editedAt),
+        reportCount: reportCountMap.get(post._id.toString()) || 0,
+        removalReason: post.removalReason || '',
+        createdAt: post.createdAt,
+        updatedAt: post.updatedAt,
+      };
+    });
 
     const totalPages = Math.max(1, Math.ceil(totalPosts / limit));
 
@@ -85,6 +144,7 @@ router.get('/:name/posts', optionalAuth, async (req, res, next) => {
         description: community.description,
         avatar: community.avatar,
         banner: community.banner,
+        postFlairs: community.postFlairs || [],
         membersCount: await Membership.countDocuments({ communityId: community._id }),
       },
       posts: formattedPosts,
@@ -93,6 +153,7 @@ router.get('/:name/posts', optionalAuth, async (req, res, next) => {
       limit,
       totalPages,
       totalPosts,
+      pagination: { page, limit, total: totalPosts, totalPages },
       isModerator,
     });
   } catch (err) {
@@ -253,6 +314,7 @@ async function handleRemovePost(req, res, next) {
       {
         $set: {
           isRemoved: true,
+          status: 'removed',
           removedBy: req.user._id,
           removalReason: reason,
           removedAt: new Date(),
@@ -264,6 +326,16 @@ async function handleRemovePost(req, res, next) {
     if (!post) {
       return res.status(404).json({ message: 'Post not found in this community' });
     }
+
+    await ModLog.create({
+      communityId: req.community._id,
+      moderatorId: req.user._id,
+      action: 'remove_post',
+      targetType: 'post',
+      targetId: String(post._id),
+      targetLabel: post.title,
+      reason,
+    });
 
     return res.json({ message: 'Post removed', post });
   } catch (err) {
@@ -302,6 +374,7 @@ router.patch(
         {
           $set: {
             isRemoved: false,
+            status: 'approved',
             removedBy: null,
             removalReason: '',
             removedAt: null,
@@ -313,6 +386,15 @@ router.patch(
       if (!post) {
         return res.status(404).json({ message: 'Post not found in this community' });
       }
+
+      await ModLog.create({
+        communityId: req.community._id,
+        moderatorId: req.user._id,
+        action: 'restore_post',
+        targetType: 'post',
+        targetId: String(post._id),
+        targetLabel: post.title,
+      });
 
       return res.json({ message: 'Post restored', post });
     } catch (err) {

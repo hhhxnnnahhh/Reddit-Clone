@@ -11,6 +11,40 @@ const communitySchema = new mongoose.Schema({
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   topics: [{ type: String }],
   membersCount: { type: Number, default: 0 },
+  rules: [
+    {
+      title: { type: String, required: true, trim: true },
+      description: { type: String, default: '', trim: true },
+      removalReasonId: { type: String, default: '' },
+    },
+  ],
+  removalReasons: [
+    {
+      id: { type: String, required: true },
+      title: { type: String, required: true, trim: true },
+      message: { type: String, required: true, trim: true },
+    },
+  ],
+  postFlairs: [
+    {
+      id: { type: String, required: true },
+      text: { type: String, required: true, trim: true },
+      color: { type: String, default: '#ff4500' },
+    },
+  ],
+  userFlairs: [
+    {
+      id: { type: String, required: true },
+      text: { type: String, required: true, trim: true },
+      color: { type: String, default: '#2563eb' },
+    },
+  ],
+  safetyFilters: {
+    bannedWords: [{ type: String }],
+    minAccountAgeDays: { type: Number, default: 0 },
+    minKarma: { type: Number, default: 0 },
+    action: { type: String, enum: ['flag', 'remove'], default: 'flag' },
+  },
 });
 
 communitySchema.pre('save', function () {

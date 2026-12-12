@@ -43,6 +43,8 @@ const summaryRoutes = require('./routes/summaryRoutes');
 const historyRoutes = require('./routes/history');
 const communitiesRoutes = require('./routes/communities');
 const membershipsRouter = require('./routes/memberships');
+const reportRoutes = require('./routes/reports');
+const modDashboardRoutes = require('./routes/modDashboard');
 
 const chatbotRoutes = require('./src/routes/chatbot');
 
@@ -53,10 +55,12 @@ app.use('/api/me/history', historyRoutes);
 app.use('/api/users/history', historyRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/me', meRoutes);
+app.use('/api/communities/:name/mod', modDashboardRoutes);
 app.use('/api/communities', communityPostsRoutes);
 app.use('/api/posts', postRoutes);
 app.use('/api/comments', commentRoutes);
 app.use('/api/posts', summaryRoutes);
+app.use('/api/reports', reportRoutes);
 
 app.use('/api/communities', communitiesRoutes);
 app.use('/api/memberships', membershipsRouter);

@@ -4,6 +4,8 @@ import { Link, useParams } from 'react-router-dom';
 import { findProfile } from '../../services/profileDirectory';
 import PostCard from '../../features/posts/PostCard';
 import { usePosts } from '../../features/posts/usePosts';
+import { usePostApi } from '../../features/posts/usePostApi';
+import { livePost } from '../../services/postApi';
 import PostHistory from '../../features/posts/PostHistory';
 
 import {
@@ -29,6 +31,12 @@ function ProfilePage() {
 
   const [activeTab, setActiveTab] = useState('Overview');
   const ownProfile = signedInUser?.username.toLowerCase() === username.toLowerCase();
+  const upvotedRequest = usePostApi(
+    ownProfile && activeTab === 'Upvoted' ? '/me/upvoted' : null
+  );
+  const downvotedRequest = usePostApi(
+    ownProfile && activeTab === 'Downvoted' ? '/me/downvoted' : null
+  );
   const user = ownProfile
     ? { ...signedInUser, id: postAccountId(signedInUser) }
     : findProfile(username);
@@ -88,13 +96,8 @@ function ProfilePage() {
     ({ id }) => account.hidden.includes(id)
   );
 
-  const upvotedPosts = posts.filter(
-    ({ id }) => account.votes[id] === 1
-  );
-
-  const downvotedPosts = posts.filter(
-    ({ id }) => account.votes[id] === -1
-  );
+  const upvotedPosts = (upvotedRequest.data?.posts ?? []).map(livePost);
+  const downvotedPosts = (downvotedRequest.data?.posts ?? []).map(livePost);
 
   // Display a comment together with the post it belongs to
   function renderProfileComment(comment) {
@@ -358,17 +361,22 @@ function ProfilePage() {
         {/* Upvoted */}
         {visibleTab === 'Upvoted' && (
           <div>
-            {upvotedPosts.length > 0 ? (
-              upvotedPosts.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  user={signedInUser}
-                  account={account}
-                />
-              ))
-            ) : (
-              <p>No upvoted posts yet.</p>
+            {upvotedRequest.loading && <p role="status">Loading upvoted posts...</p>}
+            {upvotedRequest.error && <p role="alert">{upvotedRequest.error}</p>}
+            {!upvotedRequest.loading && !upvotedRequest.error && (
+              upvotedPosts.length > 0 ? (
+                upvotedPosts.map((post) => (
+                  <PostCard
+                    key={post.id}
+                    post={post}
+                    user={signedInUser}
+                    account={account}
+                    onChange={upvotedRequest.refresh}
+                  />
+                ))
+              ) : (
+                <p>No upvoted posts yet.</p>
+              )
             )}
           </div>
         )}
@@ -376,17 +384,22 @@ function ProfilePage() {
         {/* Downvoted */}
         {visibleTab === 'Downvoted' && (
           <div>
-            {downvotedPosts.length > 0 ? (
-              downvotedPosts.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  user={signedInUser}
-                  account={account}
-                />
-              ))
-            ) : (
-              <p>No downvoted posts yet.</p>
+            {downvotedRequest.loading && <p role="status">Loading downvoted posts...</p>}
+            {downvotedRequest.error && <p role="alert">{downvotedRequest.error}</p>}
+            {!downvotedRequest.loading && !downvotedRequest.error && (
+              downvotedPosts.length > 0 ? (
+                downvotedPosts.map((post) => (
+                  <PostCard
+                    key={post.id}
+                    post={post}
+                    user={signedInUser}
+                    account={account}
+                    onChange={downvotedRequest.refresh}
+                  />
+                ))
+              ) : (
+                <p>No downvoted posts yet.</p>
+              )
             )}
           </div>
         )}
