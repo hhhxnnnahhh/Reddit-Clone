@@ -283,15 +283,15 @@ function PostPage() {
   }, [fetchPost, location.state?.post]);
 
   // Record post view in user history
-useEffect(() => {
-  if (!postId) return;
-  fetch('/api/users/history', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify({ postId }),
-  }).catch((err) => console.error('Failed to record post history:', err));
-}, [postId]);
+  useEffect(() => {
+    if (!postId) return;
+    fetch('/api/users/history', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ postId }),
+    }).catch((err) => console.error('Failed to record post history:', err));
+  }, [postId]);
 
   // Sort comments when sortOption or comments change
   useEffect(() => {
@@ -386,8 +386,10 @@ useEffect(() => {
         const responseData = await res.json();
         setPost(prev => ({
           ...prev,
-          score: responseData.score,
-          userVote: value
+          upvotes: responseData.upvotes,
+          downvotes: responseData.downvotes,
+          score: responseData.upvotes - responseData.downvotes,
+          userVote: responseData.userVote
         }));
       } else {
         const errorText = await res.text();
