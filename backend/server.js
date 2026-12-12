@@ -12,8 +12,6 @@ const { Server } = require('socket.io');
 dotenv.config();
 
 const connectDB = require('./db');
-connectDB();
-
 const app = express();
 const PORT = process.env.PORT || 5001;
 
@@ -120,6 +118,13 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+connectDB()
+  .then(() => {
+    server.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('Database connection failed:', err.message);
+    process.exit(1);
+  });

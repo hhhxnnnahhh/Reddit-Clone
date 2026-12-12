@@ -220,10 +220,13 @@ router.delete('/:commentId', requireAuth, async (req, res, next) => {
     await comment.save();
 
     // Update the post's comment count
-    await Post.updateOne(
-      { _id: comment.postId, commentsCount: { $gt: 0 } },
-      { $inc: { commentsCount: -1 } }
-    );
+    // Only top-level comments affect the post's comment count
+    if (!comment.parentCommentId) {
+      await Post.updateOne(
+        { _id: comment.postId, commentsCount: { $gt: 0 } },
+        { $inc: { commentsCount: -1 } }
+      );
+    }
 
     res.json({ message: 'Comment deleted successfully' });
   } catch (err) {
@@ -268,4 +271,5 @@ router.patch('/:commentId', requireAuth, async (req, res, next) => {
     next(err);
   }
 });
+
 module.exports = router;
