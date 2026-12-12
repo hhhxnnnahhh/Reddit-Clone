@@ -146,6 +146,11 @@ export default function PostDetailPage({
 
       {/* Post details */}
       <article className="mb-4 rounded-lg border border-border bg-surface p-4 shadow-sm">
+        {post.status === "pending" && (
+          <p role="status" className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-400">
+            Pending Moderator Approval — This post is only visible to you and community moderators until approved.
+          </p>
+        )}
 
         {/* Post metadata */}
         <div className="mb-2.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">

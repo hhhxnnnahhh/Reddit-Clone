@@ -9,6 +9,7 @@ const controlClass = 'min-h-9 rounded-lg border border-border bg-surface px-3 te
 const MOD_FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'active', label: 'Active' },
+  { id: 'pending', label: 'Pending' },
   { id: 'removed', label: 'Removed' },
   { id: 'spam', label: 'Spam' },
   { id: 'reported', label: 'Reported' },
