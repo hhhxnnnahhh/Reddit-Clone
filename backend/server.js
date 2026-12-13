@@ -47,6 +47,7 @@ const modDashboardRoutes = require('./routes/modDashboard');
 const communityAnalyticsRoutes = require('./routes/communityAnalytics');
 
 const chatbotRoutes = require('./src/routes/chatbot');
+const { startAutoIndex } = require('./src/chatbot/autoIndex');
 const chatRoutes = require('./routes/chat');
 const customFeedRoutes = require('./routes/customFeeds');
 
@@ -132,6 +133,7 @@ connectDB()
   .then(() => {
     server.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
+      startAutoIndex();
     });
   })
   .catch((err) => {

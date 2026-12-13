@@ -1,9 +1,12 @@
-
 const { searchPosts } = require("./vectorStore");
 
-const MAX_DISTANCE = 0.9;
+// A post is used only if it is close enough to the question
+const MAX_DISTANCE = 1.05;
 
-async function retrievePosts(question, limit = 3) {
+// ...and not much worse than the best match
+const MAX_GAP_FROM_BEST = 0.3;
+
+async function retrievePosts(question, limit = 6) {
   const results = await searchPosts(question, limit);
 
   const documents = results.documents?.[0] || [];
@@ -19,19 +22,21 @@ async function retrievePosts(question, limit = 3) {
     distance: distances[index],
   }));
 
-  console.log("\n--- RETRIEVAL DEBUG ---");
-  console.log("Question:", question);
-  console.log("Retrieved posts:", posts);
-  console.log("Max distance:", MAX_DISTANCE);
+  if (posts.length === 0) return [];
 
-  const filteredPosts = posts.filter(
-    (post) => post.distance <= MAX_DISTANCE
+  const bestDistance = Math.min(...posts.map((post) => post.distance));
+
+  const relevantPosts = posts.filter(
+    (post) =>
+      post.distance <= MAX_DISTANCE &&
+      post.distance <= bestDistance + MAX_GAP_FROM_BEST
   );
 
-  console.log("Posts after filtering:", filteredPosts.length);
-  console.log("----------------------\n");
+  console.log(
+    `Chatbot: "${question}" -> ${relevantPosts.length} of ${posts.length} posts used`
+  );
 
-  return filteredPosts;
+  return relevantPosts;
 }
 
 module.exports = {
