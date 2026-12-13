@@ -43,11 +43,18 @@ function ChatbotWidget() {
     } catch (error) {
       console.error('Chatbot request failed:', error)
 
+      let errorText = 'Sorry, something went wrong. Please try again.'
+      if (error.response?.status === 401) {
+        errorText = 'Please log in to use the assistant.'
+      } else if (error.response?.status === 429) {
+        errorText = error.response.data.message
+      }
+
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          content: 'Sorry, something went wrong. Please try again.',
+          content: errorText,
           sources: [],
         },
       ])

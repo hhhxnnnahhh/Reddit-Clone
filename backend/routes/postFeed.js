@@ -10,6 +10,7 @@ const { ModLog } = require('../models/ModLog');
 const { CustomFeed } = require('../models/CustomFeed');
 const { optionalAuth, requireAuth } = require('../middleware/requireAuth');
 const { findCommunityByName, isCommunityModerator } = require('../middleware/requireModerator');
+const { deletePostForever } = require('../services/postCleanup');
 
 const router = Router();
 const activePost = { isRemoved: { $ne: true }, status: { $nin: ['pending', 'removed', 'spam'] } };
@@ -424,13 +425,21 @@ router.patch('/:postId', requireAuth, async (req, res) => {
   return updateOwnedPost(req, res, { ...fields, editedAt: new Date() });
 });
 
+// The author deletes the post for good, with its comments, votes and reports
 router.delete('/:postId', requireAuth, async (req, res) => {
-  return updateOwnedPost(req, res, {
-    isRemoved: true,
-    removedBy: req.user._id,
-    removedAt: new Date(),
-    removalReason: 'Deleted by author',
-  });
+  const { postId } = req.params;
+  if (!isObjectIdOrHexString(postId)) return res.status(404).json({ message: 'Post not found' });
+
+  const post = await Post.findOne({ _id: postId, isRemoved: { $ne: true } }).select('authorId author').lean();
+  if (!post) return res.status(404).json({ message: 'Post not found' });
+
+  const authorId = post.authorId ?? post.author;
+  if (String(authorId) !== String(req.user._id)) {
+    return res.status(403).json({ message: 'Only the author can change this post' });
+  }
+
+  await deletePostForever(post._id);
+  return res.json({ message: 'Post deleted' });
 });
 
 router.route('/:postId/preferences/:kind')

@@ -3,7 +3,8 @@ const express = require('express');
 const router = express.Router();
 
 const { optionalAuth } = require('../middleware/requireAuth');
-const { searchCommunities } = require('../services/communityService');
+const { escapeRegex, searchCommunities } = require('../services/communityService');
+const { visiblePost } = require('../utils/visiblePost');
 const { User } = require('../models/User');
 const { Post } = require('../models/Post');
 
@@ -17,8 +18,8 @@ router.get('/users', async (req, res) => {
 
   const users = await User.find({
     $or: [
-      { username: { $regex: query, $options: 'i' } },
-      { displayName: { $regex: query, $options: 'i' } },
+      { username: { $regex: escapeRegex(query), $options: 'i' } },
+      { displayName: { $regex: escapeRegex(query), $options: 'i' } },
     ],
   })
     .select('username displayName avatarUrl bio karma createdAt')
@@ -61,8 +62,8 @@ router.get('/', optionalAuth, async (req, res) => {
   const [users, communities, posts] = await Promise.all([
     User.find({
       $or: [
-        { username: { $regex: query, $options: 'i' } },
-        { displayName: { $regex: query, $options: 'i' } },
+        { username: { $regex: escapeRegex(query), $options: 'i' } },
+        { displayName: { $regex: escapeRegex(query), $options: 'i' } },
       ],
     })
       .select('username displayName avatarUrl bio karma')
@@ -72,11 +73,11 @@ router.get('/', optionalAuth, async (req, res) => {
     searchCommunities(query, req.user?._id),
 
     Post.find({
-      isRemoved: { $ne: true },
+      ...visiblePost,
       $or: [
-        { title: { $regex: query, $options: 'i' } },
-        { content: { $regex: query, $options: 'i' } },
-        { communityName: { $regex: query, $options: 'i' } },
+        { title: { $regex: escapeRegex(query), $options: 'i' } },
+        { content: { $regex: escapeRegex(query), $options: 'i' } },
+        { communityName: { $regex: escapeRegex(query), $options: 'i' } },
       ],
     })
       .sort({ createdAt: -1 })

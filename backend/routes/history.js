@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { Post } = require('../models/Post');
 const { User } = require('../models/User');
+const { visiblePost } = require('../utils/visiblePost');
 const { requireAuth } = require('../middleware/requireAuth');
 
 const router = express.Router();
@@ -10,7 +11,7 @@ router.use(requireAuth);
 router.get('/', async (req, res) => {
   const entries = req.user.viewHistory ?? [];
   const ids = entries.map(({ postId }) => postId).filter((id) => mongoose.isObjectIdOrHexString(id));
-  const posts = await Post.find({ _id: { $in: ids }, isRemoved: { $ne: true } })
+  const posts = await Post.find({ _id: { $in: ids }, ...visiblePost })
     .select('title communityName').lean();
   const byId = new Map(posts.map((post) => [String(post._id), post]));
   res.json(entries.flatMap(({ postId, viewedAt }) => {
@@ -28,7 +29,7 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ message: 'Invalid post ID.' });
   }
   const storedId = postId.toLowerCase();
-  if (!await Post.exists({ _id: postId, isRemoved: { $ne: true } })) {
+  if (!await Post.exists({ _id: postId, ...visiblePost })) {
     return res.status(404).json({ message: 'Post not found.' });
   }
 

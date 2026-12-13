@@ -23,8 +23,23 @@ app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
+// FRONTEND_URL = the website address(es) allowed to call this API, separated by commas.
+// If it is not set (local development), any localhost page is allowed.
+const frontendUrls = (process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((url) => url.trim())
+  .filter(Boolean);
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  if (frontendUrls.includes(origin)) return true;
+  return frontendUrls.length === 0 && /^http:\/\/localhost:\d+$/.test(origin);
+}
+
+const corsOrigin = (origin, callback) => callback(null, isAllowedOrigin(origin));
+
 app.use(cors({
-  origin: '*',
+  origin: corsOrigin,
   credentials: true,
 }));
 
@@ -48,6 +63,7 @@ const communityAnalyticsRoutes = require('./routes/communityAnalytics');
 
 const chatbotRoutes = require('./src/routes/chatbot');
 const { startAutoIndex } = require('./src/chatbot/autoIndex');
+const { startBanCheck } = require('./services/banService');
 const chatRoutes = require('./routes/chat');
 const customFeedRoutes = require('./routes/customFeeds');
 
@@ -98,7 +114,7 @@ const server = http.createServer(app);
 
 const io = new Server(server, {
   cors: {
-    origin: '*',
+    origin: corsOrigin,
     methods: ['GET', 'POST'],
   },
 });
@@ -134,6 +150,7 @@ connectDB()
     server.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
       startAutoIndex();
+      startBanCheck();
     });
   })
   .catch((err) => {

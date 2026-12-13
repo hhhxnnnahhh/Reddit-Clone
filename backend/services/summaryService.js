@@ -4,6 +4,7 @@ const { ChatOllama } = require('@langchain/ollama');
 const model = new ChatOllama({
   model: 'qwen3:8b',
   temperature: 0.2,
+  think: false,
   baseUrl: 'http://localhost:11434',
 });
 

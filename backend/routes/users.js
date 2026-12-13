@@ -7,6 +7,8 @@ const { Post } = require('../models/Post');
 const { Comment } = require('../models/Comment');
 const { CommentVote } = require('../models/CommentVote');
 const { Community } = require('../models/Community');
+const { escapeRegex } = require('../services/communityService');
+const { visiblePost } = require('../utils/visiblePost');
 
 function formatUser(user) {
   const createdAt = user.createdAt;
@@ -33,7 +35,7 @@ function formatUser(user) {
 // Get a real public profile from MongoDB.
 router.get('/:username', async (req, res) => {
   const user = await User.findOne({
-    username: { $regex: `^${req.params.username}$`, $options: 'i' },
+    username: { $regex: `^${escapeRegex(req.params.username)}$`, $options: 'i' },
   }).select('username displayName avatarUrl bio karma createdAt');
 
   if (!user) {
@@ -47,7 +49,7 @@ router.get('/:username', async (req, res) => {
 // Get posts written by this user.
 router.get('/:username/posts', async (req, res) => {
   const user = await User.findOne({
-    username: { $regex: `^${req.params.username}$`, $options: 'i' },
+    username: { $regex: `^${escapeRegex(req.params.username)}$`, $options: 'i' },
   }).select('_id');
 
   if (!user) {
@@ -59,7 +61,7 @@ router.get('/:username/posts', async (req, res) => {
       { authorId: user._id },
       { author: user._id, authorId: { $exists: false } },
     ],
-    isRemoved: { $ne: true },
+    ...visiblePost,
   })
     .sort({ createdAt: -1 })
     .populate('authorId', 'username displayName avatarUrl')
@@ -101,7 +103,7 @@ router.get('/:username/posts', async (req, res) => {
 // Get comments written by this user, with their parent post.
 router.get('/:username/comments', async (req, res) => {
   const user = await User.findOne({
-    username: { $regex: `^${req.params.username}$`, $options: 'i' },
+    username: { $regex: `^${escapeRegex(req.params.username)}$`, $options: 'i' },
   }).select('_id username displayName avatarUrl');
 
   if (!user) {

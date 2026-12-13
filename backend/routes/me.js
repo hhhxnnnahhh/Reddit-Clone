@@ -6,6 +6,7 @@ const { Post } = require('../models/Post');
 const { Comment } = require('../models/Comment');
 const { CommentVote } = require('../models/CommentVote');
 const { Membership } = require('../models/Membership');
+const { visiblePost } = require('../utils/visiblePost');
 const { requireAuth } = require('../middleware/requireAuth');
 
 const router = express.Router();
@@ -156,7 +157,7 @@ async function listVotedPosts(req, res, voteValue, next) {
     const rawLimit = Number.parseInt(req.query.limit, 10) || 10;
     const limit = Math.min(50, Math.max(1, rawLimit));
 
-    const visiblePostIds = await Post.find({ isRemoved: { $ne: true } }).distinct('_id');
+    const visiblePostIds = await Post.find(visiblePost).distinct('_id');
     const voteFilter = {
       userId: req.user._id,
       value: voteValue,

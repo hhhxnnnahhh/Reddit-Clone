@@ -3,11 +3,21 @@ const mongoose = require('mongoose');
 const { Post } = require('../models/Post');
 const { Comment } = require('../models/Comment');
 const { generateSummary } = require('../services/summaryService');
+const { requireAuth } = require('../middleware/requireAuth');
+const { rateLimit } = require('../middleware/rateLimit');
 
 const router = express.Router();
 
+// Only logged in users, and only 5 summaries per minute each
+const summaryLimit = rateLimit({
+  windowMs: 60 * 1000,
+  max: 5,
+  message: 'Too many summaries. Please wait a minute.',
+  keyFrom: (req) => String(req.user._id),
+});
+
 // POST /api/posts/:postId/summarize
-router.post('/:postId/summarize', async (req, res, next) => {
+router.post('/:postId/summarize', requireAuth, summaryLimit, async (req, res, next) => {
   try {
     const { postId } = req.params;
 

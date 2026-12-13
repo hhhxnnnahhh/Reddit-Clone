@@ -2,8 +2,23 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const { User, publicUser } = require('../models/User');
 const { makeToken } = require('../middleware/requireAuth');
+const { rateLimit } = require('../middleware/rateLimit');
 
 const router = express.Router();
+
+// 10 tries per email every 15 minutes, so passwords cannot be guessed endlessly
+const loginLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'Too many login attempts. Try again in 15 minutes.',
+  keyFrom: (req) => `${req.ip}|${String(req.body?.email || '').toLowerCase()}`,
+});
+
+const registerLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  message: 'Too many sign-ups from this network. Try again later.',
+});
 
 // Same rules as frontend/src/features/auth/validators.js, checked again here
 // because anyone can send a request without using our form.
@@ -22,7 +37,7 @@ function validateRegister({ email, username, password }) {
 }
 
 // POST /api/auth/register
-router.post('/register', async (req, res) => {
+router.post('/register', registerLimit, async (req, res) => {
   const body = req.body || {};
   const email = String(body.email || '').trim().toLowerCase();
   const username = String(body.username || '').trim();
@@ -50,7 +65,7 @@ router.post('/register', async (req, res) => {
 });
 
 // POST /api/auth/login
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimit, async (req, res) => {
   const body = req.body || {};
   const email = String(body.email || '').trim().toLowerCase();
   const password = String(body.password || '');

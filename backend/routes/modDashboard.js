@@ -7,6 +7,7 @@ const { Comment } = require('../models/Comment');
 const { User } = require('../models/User');
 const { Report } = require('../models/Report');
 const { ModLog } = require('../models/ModLog');
+const { hidePostsOfBannedUser, restorePostsOfUnbannedUser } = require('../services/banService');
 const { requireAuth } = require('../middleware/requireAuth');
 const { requireModerator } = require('../middleware/requireModerator');
 
@@ -484,6 +485,13 @@ router.post('/users/:userId/action', async (req, res, next) => {
       { $set: update, $setOnInsert: { role: 'member' } },
       { upsert: true, new: true }
     );
+
+    if (action === 'ban_temp' || action === 'ban_perm') {
+      await hidePostsOfBannedUser(req.community._id, userId, req.user._id);
+    }
+    if (action === 'unban') {
+      await restorePostsOfUnbannedUser(req.community._id, userId);
+    }
 
     await logAction({
       communityId: req.community._id,
