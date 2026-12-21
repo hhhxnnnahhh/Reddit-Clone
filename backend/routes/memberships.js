@@ -8,9 +8,16 @@ const { communityResults, joinedCommunities } = require('../services/communitySe
 const router = express.Router();
 router.use(requireAuth);
 
-// A ban or mute counts until it expires (no end date means forever)
-function isActive(flag, expiresAt) {
-  return Boolean(flag) && (!expiresAt || new Date(expiresAt) > new Date());
+function hasIndependentState(m) {
+  if (!m) return false;
+  return Boolean(
+    m.role === 'moderator' ||
+    m.isBanned ||
+    m.isMuted ||
+    m.isApprovedContributor ||
+    m.userFlair ||
+    (m.warningsCount || 0) > 0
+  );
 }
 
 async function updateMembership(req, res, join) {
@@ -25,17 +32,27 @@ async function updateMembership(req, res, join) {
   if (join) {
     await Membership.init();
     try {
-      await Membership.updateOne(filter, { $setOnInsert: { role: 'member' } }, { upsert: true });
+      await Membership.updateOne(
+        filter,
+        {
+          $set: { isSubscribed: true },
+          $setOnInsert: { role: 'member', joinedAt: new Date() },
+        },
+        { upsert: true }
+      );
     } catch (err) {
       if (err.code !== 11000) throw err;
     }
   } else {
-    // Leaving deletes the membership, and the ban or mute with it, so it is blocked while one is active
+    // Only unsubscribe: preserve moderator role, bans, mutes, approved status, flairs, and warnings
     const membership = await Membership.findOne(filter).lean();
-    if (isActive(membership?.isBanned, membership?.banExpiresAt) || isActive(membership?.isMuted, membership?.muteExpiresAt)) {
-      return res.status(403).json({ message: 'You cannot leave this community while you are banned or muted in it.' });
+    if (membership) {
+      if (hasIndependentState(membership)) {
+        await Membership.updateOne(filter, { $set: { isSubscribed: false, favorite: false } });
+      } else {
+        await Membership.deleteOne(filter);
+      }
     }
-    await Membership.deleteOne(filter);
   }
   const [community] = await communityResults({ _id: communityId }, req.user._id);
   res.status(join ? 201 : 200).json(community);
@@ -50,7 +67,8 @@ router.get('/check', async (req, res) => {
     return res.status(400).json({ message: 'Invalid communityId.' });
   }
   const membership = await Membership.findOne({ communityId, userId: req.user._id }).lean();
-  res.json({ isMember: Boolean(membership), isFavorite: membership?.favorite ?? false });
+  const isMember = Boolean(membership && membership.isSubscribed !== false);
+  res.json({ isMember, isFavorite: isMember ? (membership?.favorite ?? false) : false });
 });
 
 router.get('/joined', async (req, res) => res.json(await joinedCommunities(req.user._id)));
@@ -61,7 +79,7 @@ router.post('/favorite/:communityId', async (req, res) => {
     return res.status(400).json({ message: 'Invalid communityId.' });
   }
   const membership = await Membership.findOneAndUpdate(
-    { communityId, userId: req.user._id },
+    { communityId, userId: req.user._id, isSubscribed: { $ne: false } },
     [{ $set: { favorite: { $not: [{ $ifNull: ['$favorite', false] }] } } }],
     { updatePipeline: true, returnDocument: 'after' },
   );

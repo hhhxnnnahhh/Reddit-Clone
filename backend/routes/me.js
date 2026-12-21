@@ -82,7 +82,7 @@ router.get('/stats', async (req, res, next) => {
     const [myPosts, myCommentIds, joinedCount, savedCount] = await Promise.all([
       Post.find({ authorId: me, isRemoved: false }).select('upvotes downvotes').lean(),
       Comment.find({ authorId: me, isDeleted: false, isRemoved: false }).distinct('_id'),
-      Membership.countDocuments({ userId: me }),
+      Membership.countDocuments({ userId: me, isSubscribed: { $ne: false } }),
       Post.countDocuments({ savedBy: me, isRemoved: false }),
     ]);
     const commentCount = myCommentIds.length;

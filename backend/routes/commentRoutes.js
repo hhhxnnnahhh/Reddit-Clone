@@ -62,14 +62,30 @@ router.get('/post/:postId', optionalAuth, async (req, res, next) => {
       userVotes.map((vote) => [vote.commentId.toString(), vote.value])
     );
 
+    const community = req.user
+      ? await Community.findById(post.communityId ?? post.community).lean()
+      : null;
+    const isMod = req.user && community
+      ? await isCommunityModerator(req.user._id, community)
+      : false;
+
     res.json(
-      comments.map((comment) => ({
-        ...comment,
-        // Text removed by a moderator is not sent to anyone
-        content: comment.isRemoved ? '[removed]' : comment.content,
-        score: scoreMap.get(comment._id.toString()) || 0,
-        userVote: userVoteMap.get(comment._id.toString()) || 0,
-      }))
+      comments.map((comment) => {
+        if (comment.isRemoved && !isMod) {
+          return {
+            ...comment,
+            authorId: null,
+            content: '[removed by moderator]',
+            score: scoreMap.get(comment._id.toString()) || 0,
+            userVote: userVoteMap.get(comment._id.toString()) || 0,
+          };
+        }
+        return {
+          ...comment,
+          score: scoreMap.get(comment._id.toString()) || 0,
+          userVote: userVoteMap.get(comment._id.toString()) || 0,
+        };
+      })
     );
   } catch (err) {
     next(err);
@@ -171,7 +187,7 @@ router.post('/post/:postId', requireAuth, async (req, res, next) => {
     if (membership?.isBanned && (!membership.banExpiresAt || new Date(membership.banExpiresAt) > new Date())) {
       return res.status(403).json({ message: 'You are banned from commenting in this community.' });
     }
-    if (membership?.isMuted && (!membership.muteExpiresAt || new Date(membership.muteExpiresAt) > new Date())) {
+    if (membership?.isMuted && (membership.muteType === 'permanent' || !membership.muteExpiresAt || new Date(membership.muteExpiresAt) > new Date())) {
       return res.status(403).json({ message: 'You are muted in this community.' });
     }
 

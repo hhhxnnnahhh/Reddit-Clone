@@ -8,14 +8,11 @@ import {
   Flag,
   RefreshCw,
   Users,
-  Wifi,
   WifiOff,
 } from 'lucide-react'
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
   Cell,
   Legend,
@@ -30,7 +27,7 @@ import api from '../shared/api'
 
 const cardClass = 'rounded-xl border border-border bg-surface p-4'
 const btnClass =
-  'inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-xs font-semibold hover:bg-surface-hover disabled:opacity-50'
+  'inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold hover:bg-surface-hover disabled:opacity-50'
 const primaryBtnClass =
   'inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50'
 
@@ -39,6 +36,10 @@ const TIMEFRAMES = [
   { id: '30d', label: 'Last 30 Days' },
   { id: 'all', label: 'All Time' },
 ]
+
+function isCanceled(err) {
+  return err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError' || err?.name === 'AbortError'
+}
 
 export default function ModAnalyticsTab({ communityName }) {
   const [range, setRange] = useState('30d')
@@ -50,17 +51,17 @@ export default function ModAnalyticsTab({ communityName }) {
 
   const encodedName = encodeURIComponent(communityName)
 
-  const checkHealth = useCallback(async () => {
+  const checkHealth = useCallback(async (signal) => {
     setCheckingHealth(true)
     const start = performance.now()
     try {
-      const { data } = await api.get(`/communities/${encodedName}/health`)
-      const clientLatency = Math.round(performance.now() - start)
+      const { data } = await api.get(`/communities/${encodedName}/health`, { signal })
       setHealth({
         ...data,
-        clientLatencyMs: clientLatency,
+        clientLatencyMs: Math.round(performance.now() - start),
       })
     } catch (err) {
+      if (isCanceled(err)) return
       setHealth({
         ok: false,
         status: 'unreachable',
@@ -68,37 +69,62 @@ export default function ModAnalyticsTab({ communityName }) {
         message: err.response?.data?.message || 'Page Unreachable / Degraded',
       })
     } finally {
-      setCheckingHealth(false)
+      if (!signal?.aborted) {
+        setCheckingHealth(false)
+      }
     }
   }, [encodedName])
 
-  const loadAnalytics = useCallback(async () => {
+  const loadAnalytics = useCallback(async (signal) => {
     setLoading(true)
     setError('')
     try {
-      const { data } = await api.get(`/communities/${encodedName}/analytics?range=${range}`)
+      const { data } = await api.get(`/communities/${encodedName}/analytics?range=${range}`, { signal })
       setAnalytics(data)
     } catch (err) {
+      if (isCanceled(err)) return
       setError(err.response?.data?.message || 'Failed to load community analytics.')
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
   }, [encodedName, range])
 
   useEffect(() => {
-    loadAnalytics()
+    const controller = new AbortController()
+    loadAnalytics(controller.signal)
+    return () => controller.abort()
   }, [loadAnalytics])
 
   useEffect(() => {
-    checkHealth()
+    const controller = new AbortController()
+    checkHealth(controller.signal)
+    return () => controller.abort()
   }, [checkHealth])
 
   if (loading && !analytics) {
-    return <p role="status" className={cardClass}>Loading Analytics & Community Health...</p>
+    return <p role="status" className={`${cardClass} text-sm text-muted`}>Loading Analytics & Community Health...</p>
   }
 
   if (error && !analytics) {
-    return <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">{error}</p>
+    return (
+      <div className="space-y-3">
+        <p role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-600 dark:text-red-400">
+          {error}
+        </p>
+        <button
+          type="button"
+          className={primaryBtnClass}
+          onClick={() => {
+            checkHealth()
+            loadAnalytics()
+          }}
+        >
+          <RefreshCw size={13} /> Retry
+        </button>
+      </div>
+    )
   }
 
   const isReachable = health?.ok === true
@@ -129,55 +155,54 @@ export default function ModAnalyticsTab({ communityName }) {
 
   const breakdown = analytics?.moderationBreakdown || []
   const timeline = analytics?.timeline || []
+  const breakdownTotal = breakdown.reduce((sum, item) => sum + (item.value || 0), 0)
 
   return (
-    <div className="space-y-5">
-      {/* 1. Community Health & Reachability Status Banner */}
+    <div className="space-y-4">
+      {/* Health & Reachability Banner */}
       <div className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 ${statusStyle}`}>
         <div className="flex items-center gap-3">
-          {isReachable ? <CheckCircle2 size={22} /> : <WifiOff size={22} />}
+          {isReachable ? <CheckCircle2 size={20} className="shrink-0" /> : <WifiOff size={20} className="shrink-0" />}
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide opacity-80">
+            <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
               Community Health & Reachability
             </p>
-            <h2 className="text-lg font-bold">{overallStatus}</h2>
+            <h2 className="text-base font-bold">{overallStatus}</h2>
+            <p className="text-xs opacity-90">
+              {health
+                ? `${isReachable ? 'HTTP 200 OK' : 'Unreachable'} · API latency: ${health.latencyMs ?? '--'} ms`
+                : 'Checking community endpoint...'}
+            </p>
           </div>
         </div>
         <button
           type="button"
-          disabled={checkingHealth}
+          disabled={checkingHealth || loading}
           onClick={() => {
             checkHealth()
             loadAnalytics()
           }}
           className={btnClass}
         >
-          <RefreshCw size={13} className={checkingHealth ? 'animate-spin' : ''} />
+          <RefreshCw size={13} className={checkingHealth || loading ? 'animate-spin' : ''} />
           {checkingHealth ? 'Checking...' : 'Re-check Health'}
         </button>
       </div>
 
-      {/* KPI Summary Cards */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <div className={cardClass}>
-          <div className="flex items-center justify-between text-xs text-muted">
-            <span>Route Reachability</span>
-            {isReachable ? <Wifi size={15} className="text-green-600" /> : <WifiOff size={15} className="text-red-500" />}
-          </div>
-          <p className="mt-2 text-lg font-bold">
-            {isReachable ? 'HTTP 200 OK' : 'Unreachable'}
-          </p>
-          <p className="mt-0.5 text-xs text-muted">
-            API latency: {health?.latencyMs ?? '--'} ms
-          </p>
-        </div>
+      {error && (
+        <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
 
+      {/* 2x2 Core KPI Grid */}
+      <div className="grid grid-cols-2 gap-3">
         <div className={cardClass}>
           <div className="flex items-center justify-between text-xs text-muted">
-            <span>Total Page Views</span>
+            <span>Page Views</span>
             <Eye size={15} className="text-blue-500" />
           </div>
-          <p className="mt-2 text-lg font-bold">{kpis.totalPageViews.toLocaleString()}</p>
+          <p className="mt-1.5 text-xl font-bold">{kpis.totalPageViews.toLocaleString()}</p>
           <p className="mt-0.5 text-xs text-muted">Tracked post visits</p>
         </div>
 
@@ -186,7 +211,7 @@ export default function ModAnalyticsTab({ communityName }) {
             <span>Interaction Rate</span>
             <Activity size={15} className="text-purple-500" />
           </div>
-          <p className="mt-2 text-lg font-bold">{kpis.interactionRate} / post</p>
+          <p className="mt-1.5 text-xl font-bold">{kpis.interactionRate} / post</p>
           <p className="mt-0.5 text-xs text-muted">
             {kpis.totalComments} comments · {kpis.totalVotes} votes
           </p>
@@ -197,7 +222,7 @@ export default function ModAnalyticsTab({ communityName }) {
             <span>Active Members</span>
             <Users size={15} className="text-green-600" />
           </div>
-          <p className="mt-2 text-lg font-bold">{kpis.activeMembers.toLocaleString()}</p>
+          <p className="mt-1.5 text-xl font-bold">{kpis.activeMembers.toLocaleString()}</p>
           <p className="mt-0.5 text-xs text-muted">{kpis.totalPosts} posts in range</p>
         </div>
 
@@ -206,18 +231,18 @@ export default function ModAnalyticsTab({ communityName }) {
             <span>Pending Reports</span>
             <Flag size={15} className={kpis.pendingReports > 0 ? 'text-rose-500' : 'text-muted'} />
           </div>
-          <p className="mt-2 text-lg font-bold">{kpis.pendingReports}</p>
+          <p className="mt-1.5 text-xl font-bold">{kpis.pendingReports}</p>
           <p className="mt-0.5 text-xs text-muted">
             Avg resolve: {kpis.avgResolutionHours}h ({kpis.resolvedReportsCount} resolved)
           </p>
         </div>
       </div>
 
-      {/* 2. Interactive Statistical Graphs */}
-      <div className="grid gap-5 lg:grid-cols-3">
-        {/* Engagement & Traffic Over Time (2 cols) */}
-        <div className={`${cardClass} lg:col-span-2`}>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      {/* Stacked Charts */}
+      <div className="space-y-4">
+        {/* Card 1: Engagement & Traffic Over Time */}
+        <div className={cardClass}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <BarChart3 size={16} className="text-primary" />
               <h3 className="text-sm font-bold">Engagement & Traffic Over Time</h3>
@@ -236,9 +261,9 @@ export default function ModAnalyticsTab({ communityName }) {
             </div>
           </div>
 
-          <div className="h-72 w-full">
+          <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={timeline} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
+              <AreaChart data={timeline} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
                 <XAxis dataKey="date" tick={{ fontSize: 11 }} tickFormatter={(v) => v.slice(5)} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
@@ -252,51 +277,60 @@ export default function ModAnalyticsTab({ communityName }) {
           </div>
         </div>
 
-        {/* Content & Moderation Breakdown (1 col) */}
+        {/* Card 2: Content & Moderation Breakdown */}
         <div className={cardClass}>
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold">Content & Moderation Breakdown</h3>
             <span className="inline-flex items-center gap-1 text-xs text-muted">
-              <Clock size={13} /> {kpis.avgResolutionHours}h avg
+              <Clock size={13} /> {kpis.avgResolutionHours}h avg resolution
             </span>
           </div>
 
-          <div className="h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={breakdown}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={45}
-                  outerRadius={75}
-                  paddingAngle={3}
-                >
-                  {breakdown.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+          <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-2">
+            <div className="h-52 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={breakdown}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={45}
+                    outerRadius={75}
+                    paddingAngle={3}
+                  >
+                    {breakdown.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
 
-          <div className="mt-2 h-28 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={breakdown} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="value" name="Posts" radius={[4, 4, 0, 0]}>
-                  {breakdown.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="space-y-2">
+              {breakdown.map((entry) => {
+                const pct = breakdownTotal > 0 ? Math.round(((entry.value || 0) / breakdownTotal) * 100) : 0
+                return (
+                  <div
+                    key={entry.name}
+                    className="flex items-center justify-between rounded-lg border border-border bg-page px-3 py-2 text-xs"
+                  >
+                    <span className="flex items-center gap-2 font-semibold">
+                      <span className="size-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
+                      {entry.name}
+                    </span>
+                    <span className="text-muted">
+                      <strong className="text-text">{entry.value ?? 0}</strong> ({pct}%)
+                    </span>
+                  </div>
+                )
+              })}
+              {!breakdown.length && (
+                <p className="text-xs text-muted">No post data in this timeframe.</p>
+              )}
+            </div>
           </div>
         </div>
       </div>

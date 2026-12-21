@@ -13,6 +13,8 @@ const {
   requireModerator,
   findCommunityByName,
   isCommunityModerator,
+  getOrderedModerators,
+  getModeratorRank,
 } = require('../middleware/requireModerator');
 
 const router = express.Router();
@@ -153,7 +155,7 @@ router.get('/:name/posts', optionalAuth, async (req, res, next) => {
         avatar: community.avatar,
         banner: community.banner,
         postFlairs: community.postFlairs || [],
-        membersCount: await Membership.countDocuments({ communityId: community._id }),
+        membersCount: await Membership.countDocuments({ communityId: community._id, isSubscribed: { $ne: false } }),
       },
       posts: formattedPosts,
       sort: sortKey,
@@ -192,7 +194,7 @@ router.patch('/:name', requireAuth, requireModerator, async (req, res, next) => 
   }
 });
 
-// GET /api/communities/:name/moderators - List moderators
+// GET /api/communities/:name/moderators - List ordered moderators by seniority
 router.get('/:name/moderators', async (req, res, next) => {
   try {
     const community = await findCommunityByName(req.params.name);
@@ -200,49 +202,14 @@ router.get('/:name/moderators', async (req, res, next) => {
       return res.status(404).json({ message: 'Community not found' });
     }
 
-    const memberships = await Membership.find({
-      communityId: community._id,
-      role: 'moderator',
-    })
-      .populate('userId', 'username displayName avatarUrl')
-      .lean();
-
-    const moderators = memberships
-      .filter((m) => m.userId)
-      .map((m) => ({
-        id: m.userId._id.toString(),
-        username: m.userId.username,
-        displayName: m.userId.displayName,
-        avatarUrl: m.userId.avatarUrl,
-        role: m.role,
-      }));
-
-    if (
-      community.createdBy &&
-      !moderators.some((m) => m.id === community.createdBy.toString())
-    ) {
-      const creator = await User.findById(
-        community.createdBy,
-        'username displayName avatarUrl'
-      ).lean();
-      if (creator) {
-        moderators.unshift({
-          id: creator._id.toString(),
-          username: creator.username,
-          displayName: creator.displayName,
-          avatarUrl: creator.avatarUrl,
-          role: 'creator',
-        });
-      }
-    }
-
+    const moderators = await getOrderedModerators(community);
     return res.json({ moderators });
   } catch (err) {
     next(err);
   }
 });
 
-// POST /api/communities/:name/moderators - Add/promote a moderator
+// POST /api/communities/:name/moderators - Add/promote a moderator (without forcing subscription)
 router.post('/:name/moderators', requireAuth, requireModerator, async (req, res, next) => {
   try {
     const { userId, username } = req.body || {};
@@ -251,18 +218,47 @@ router.post('/:name/moderators', requireAuth, requireModerator, async (req, res,
     if (userId && mongoose.Types.ObjectId.isValid(userId)) {
       targetUser = await User.findById(userId).lean();
     } else if (username) {
-      targetUser = await User.findOne({ username: String(username).trim() }).lean();
+      const cleanName = String(username).trim().replace(/^u\//i, '');
+      targetUser = await User.findOne({ username: new RegExp(`^${cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }).lean();
     }
 
     if (!targetUser) {
       return res.status(404).json({ message: 'User not found' });
     }
 
+    if (await isCommunityModerator(targetUser._id, req.community)) {
+      return res.status(409).json({ message: 'User is already a moderator of this community.' });
+    }
+
+    const existing = await Membership.findOne({
+      communityId: req.community._id,
+      userId: targetUser._id,
+    }).lean();
+    const isActivelyBanned = Boolean(
+      existing?.isBanned && (!existing.banExpiresAt || new Date(existing.banExpiresAt) > new Date())
+    );
+    if (isActivelyBanned) {
+      return res.status(400).json({ message: 'Unban this user before adding them as a moderator.' });
+    }
+
     const membership = await Membership.findOneAndUpdate(
       { communityId: req.community._id, userId: targetUser._id },
-      { $set: { role: 'moderator' }, $setOnInsert: { joinedAt: new Date() } },
+      {
+        $set: { role: 'moderator', moderatorAppointedAt: new Date() },
+        $setOnInsert: { isSubscribed: false, joinedAt: new Date() },
+      },
       { upsert: true, new: true }
     );
+
+    await ModLog.create({
+      communityId: req.community._id,
+      moderatorId: req.user._id,
+      action: 'add_moderator',
+      targetType: 'user',
+      targetId: String(targetUser._id),
+      targetLabel: `u/${targetUser.username}`,
+      reason: 'Added to moderator team',
+    });
 
     return res.status(200).json({
       message: 'Moderator added',
@@ -273,7 +269,7 @@ router.post('/:name/moderators', requireAuth, requireModerator, async (req, res,
   }
 });
 
-// DELETE /api/communities/:name/moderators/:userId - Demote a moderator
+// DELETE /api/communities/:name/moderators/:userId - Demote a lower-ranked moderator
 router.delete(
   '/:name/moderators/:userId',
   requireAuth,
@@ -285,22 +281,43 @@ router.delete(
         return res.status(400).json({ message: 'Invalid userId' });
       }
 
-      if (
-        req.community.createdBy &&
-        req.community.createdBy.toString() === userId
-      ) {
-        return res.status(400).json({ message: 'Cannot remove community creator' });
+      if (String(userId) === String(req.user._id)) {
+        return res.status(400).json({ message: 'Use Leave as Moderator to step down.' });
       }
 
+      const [callerRank, targetRank] = await Promise.all([
+        getModeratorRank(req.user._id, req.community),
+        getModeratorRank(userId, req.community),
+      ]);
+
+      if (targetRank === -1) {
+        return res.status(404).json({ message: 'Moderator not found' });
+      }
+
+      if (callerRank >= targetRank) {
+        return res.status(403).json({ message: 'You can only remove moderators ranked below you.' });
+      }
+
+      const targetUser = await User.findById(userId).select('username').lean();
       const membership = await Membership.findOneAndUpdate(
-        { communityId: req.community._id, userId, role: 'moderator' },
-        { $set: { role: 'member' } },
+        { communityId: req.community._id, userId },
+        { $set: { role: 'member', moderatorAppointedAt: null } },
         { new: true }
       );
 
-      if (!membership) {
-        return res.status(404).json({ message: 'Moderator not found' });
+      if (req.community.createdBy && req.community.createdBy.toString() === userId) {
+        await Community.updateOne({ _id: req.community._id }, { $set: { creatorResigned: true } });
       }
+
+      await ModLog.create({
+        communityId: req.community._id,
+        moderatorId: req.user._id,
+        action: 'remove_moderator',
+        targetType: 'user',
+        targetId: String(userId),
+        targetLabel: targetUser ? `u/${targetUser.username}` : String(userId),
+        reason: 'Removed from moderator team',
+      });
 
       return res.json({ message: 'Moderator removed', membership });
     } catch (err) {

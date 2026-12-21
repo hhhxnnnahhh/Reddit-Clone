@@ -70,7 +70,7 @@ router.get('/analytics', requireAuth, requireModerator, async (req, res, next) =
 
     const [commentsInRange, activeMembers, pendingReports, resolvedReports, usersWithHistory] = await Promise.all([
       allPostIds.length ? Comment.find(commentMatch).select('createdAt').lean() : [],
-      Membership.countDocuments({ communityId, isBanned: { $ne: true } }),
+      Membership.countDocuments({ communityId, isSubscribed: { $ne: false }, isBanned: { $ne: true } }),
       Report.countDocuments({ communityId, status: 'open' }),
       Report.find({ communityId, status: { $in: ['resolved', 'ignored'] }, resolvedAt: { $ne: null } })
         .select('createdAt resolvedAt')

@@ -12,7 +12,7 @@ async function communityResults(filter, userId) {
   const ids = communities.map(({ _id }) => _id);
   const [counts, memberships] = await Promise.all([
     Membership.aggregate([
-      { $match: { communityId: { $in: ids } } },
+      { $match: { communityId: { $in: ids }, isSubscribed: { $ne: false } } },
       { $group: { _id: '$communityId', count: { $sum: 1 } } },
     ]),
     userId ? Membership.find({ userId, communityId: { $in: ids } }).lean() : [],
@@ -24,7 +24,7 @@ async function communityResults(filter, userId) {
     ? communities
         .filter((c) => {
           const m = membershipById.get(String(c._id));
-          return String(c.createdBy) === String(userId) || m?.role === 'moderator';
+          return (!c.creatorResigned && String(c.createdBy) === String(userId)) || m?.role === 'moderator';
         })
         .map((c) => c._id)
     : [];
@@ -41,16 +41,19 @@ async function communityResults(filter, userId) {
     const id = String(community._id);
     const membership = membershipById.get(id);
     const membersCount = countById.get(id) ?? 0;
-    const isModerator = Boolean(userId && (String(community.createdBy) === String(userId) || membership?.role === 'moderator'));
+    const joined = Boolean(membership && membership.isSubscribed !== false);
+    const isModerator = Boolean(
+      userId && (membership?.role === 'moderator' || (!community.creatorResigned && String(community.createdBy) === String(userId)))
+    );
     return {
       ...community,
       id,
       membersCount,
       members: membersCount,
-      joined: Boolean(membership),
-      favorite: membership?.favorite ?? false,
+      joined,
+      favorite: joined ? (membership?.favorite ?? false) : false,
       joinedAt: membership?.joinedAt,
-      role: membership?.role,
+      role: isModerator ? 'moderator' : (joined ? membership?.role : undefined),
       isModerator,
       openReportsCount: isModerator ? (reportCountById.get(id) ?? 0) : 0,
     };
@@ -65,7 +68,7 @@ async function searchCommunities(query, userId) {
 }
 
 async function joinedCommunities(userId) {
-  const ids = await Membership.distinct('communityId', { userId });
+  const ids = await Membership.distinct('communityId', { userId, isSubscribed: { $ne: false } });
   const communities = await communityResults({ _id: { $in: ids } }, userId);
   return communities.filter(({ joined }) => joined);
 }

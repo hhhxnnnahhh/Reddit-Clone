@@ -1,12 +1,13 @@
 
 import { useState } from 'react'
-import { Reply } from 'lucide-react'
+import { Reply, RotateCcw, Trash2 } from 'lucide-react'
 import {
   createComment,
   editComment,
   deleteComment,
   voteOnComment,
 } from '../../services/commentService'
+import api from '../../shared/api'
 import { useLoginPrompt } from '../auth/LoginPromptContext'
 import CommentForm from './CommentForm'
 
@@ -42,6 +43,7 @@ export default function CommentThread({
   comment,
   currentUser,
   isModerator,
+  communityName = '',
   isLocked = false,
   allComments,
   postId,
@@ -119,15 +121,63 @@ export default function CommentThread({
     }
   }
 
+  async function handleModRemove() {
+    if (!communityName) return
+    if (!window.confirm('Remove this comment as a moderator? Replies will be kept.')) return
+    try {
+      await api.patch(`/communities/${encodeURIComponent(communityName)}/comments/${encodeURIComponent(comment._id)}/remove`)
+      setError('')
+      await onCommentsChanged?.()
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Could not remove comment.')
+    }
+  }
+
+  async function handleModRestore() {
+    if (!communityName) return
+    try {
+      await api.post(`/communities/${encodeURIComponent(communityName)}/mod/queue/action`, {
+        items: [{ targetType: 'comment', targetId: comment._id }],
+        action: 'approve',
+      })
+      setError('')
+      await onCommentsChanged?.()
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Could not restore comment.')
+    }
+  }
+
+  const canModRemove = Boolean(isModerator && communityName && !isOwner && !comment.isRemoved)
+
   const childrenContainer =
     'ml-[13px] flex flex-col gap-4 border-l-2 border-border pl-4 transition-colors hover:border-primary'
 
   if (comment.isDeleted || comment.isRemoved) {
+    const showModRemovedView = comment.isRemoved && isModerator && communityName
     return (
       <div className="flex flex-col gap-2 text-text">
-        <p className="text-sm italic text-muted">
-          {comment.isRemoved ? '[removed by moderator]' : '[deleted]'}
-        </p>
+        {showModRemovedView ? (
+          <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-red-600 dark:text-red-400">
+                Removed by moderator · u/{comment.authorId?.username || '[deleted]'}
+              </span>
+              <button
+                type="button"
+                onClick={handleModRestore}
+                className="inline-flex items-center gap-1 rounded border border-green-600/30 bg-green-600/15 px-2 py-0.5 text-[11px] font-semibold text-green-700 hover:bg-green-600/25 dark:text-green-400"
+              >
+                <RotateCcw size={12} /> Restore
+              </button>
+            </div>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{comment.content}</p>
+            {error && <p className="mt-1 text-red-500" role="alert">{error}</p>}
+          </div>
+        ) : (
+          <p className="text-sm italic text-muted">
+            {comment.isRemoved ? '[removed by moderator]' : '[deleted]'}
+          </p>
+        )}
 
         {children.length > 0 && (
           <div className={childrenContainer}>
@@ -137,6 +187,8 @@ export default function CommentThread({
                 comment={child}
                 currentUser={currentUser}
                 isModerator={isModerator}
+                communityName={communityName}
+                isLocked={isLocked}
                 allComments={allComments}
                 postId={postId}
                 onCommentsChanged={onCommentsChanged}
@@ -251,14 +303,25 @@ export default function CommentThread({
             </button>
           )}
 
-          {/* Delete / Remove */}
+          {/* Delete (author) */}
           {canDelete && (
             <button
               type="button"
               className="flex items-center gap-1 py-1 text-xs font-bold text-muted transition-colors hover:text-red-500"
               onClick={handleDelete}
             >
-              🗑️ {isModerator && !isOwner ? 'Remove' : 'Delete'}
+              🗑️ Delete
+            </button>
+          )}
+
+          {/* Remove (moderator) */}
+          {canModRemove && (
+            <button
+              type="button"
+              className="flex items-center gap-1 py-1 text-xs font-bold text-red-600 transition-colors hover:text-red-700 dark:text-red-400"
+              onClick={handleModRemove}
+            >
+              <Trash2 size={13} /> Remove
             </button>
           )}
 
@@ -298,16 +361,17 @@ export default function CommentThread({
       {!collapsed && children.length > 0 && (
         <div className={childrenContainer}>
           {children.map((child) => (
-            <CommentThread
-              key={child._id}
-              comment={child}
-              currentUser={currentUser}
-              isModerator={isModerator}
-              isLocked={isLocked}
-              allComments={allComments}
-              postId={postId}
-              onCommentsChanged={onCommentsChanged}
-            />
+              <CommentThread
+                key={child._id}
+                comment={child}
+                currentUser={currentUser}
+                isModerator={isModerator}
+                communityName={communityName}
+                isLocked={isLocked}
+                allComments={allComments}
+                postId={postId}
+                onCommentsChanged={onCommentsChanged}
+              />
           ))}
         </div>
       )}

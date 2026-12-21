@@ -1,10 +1,10 @@
 const { Post } = require('../models/Post');
 const { Membership } = require('../models/Membership');
 
-// Saved on the post so we know which posts were hidden because of a ban
+// Saved on the post so legacy ban-hidden posts can still be restored when needed
 const BAN_REASON = 'Author banned from community';
 
-// When a moderator bans someone, their posts in that community disappear for everyone
+// Legacy helper preserved for compatibility
 async function hidePostsOfBannedUser(communityId, userId, moderatorId) {
   await Post.updateMany(
     { communityId, authorId: userId, isRemoved: { $ne: true }, status: { $in: ['active', 'approved'] } },
@@ -20,7 +20,7 @@ async function hidePostsOfBannedUser(communityId, userId, moderatorId) {
   );
 }
 
-// When the ban ends, only the posts hidden by the ban come back
+// Legacy helper preserved for compatibility
 async function restorePostsOfUnbannedUser(communityId, userId) {
   await Post.updateMany(
     { communityId, authorId: userId, removalReason: BAN_REASON },
@@ -36,27 +36,45 @@ async function restorePostsOfUnbannedUser(communityId, userId) {
   );
 }
 
-// Temporary bans end by themselves, so check for finished bans now and then
+// Expire finished temporary bans and temporary mutes without deleting/restoring past posts (Reddit parity)
 async function endExpiredBans() {
-  const finishedBans = await Membership.find({
-    isBanned: true,
-    banType: 'temporary',
-    banExpiresAt: { $lte: new Date() },
-  });
-
-  for (const membership of finishedBans) {
-    membership.isBanned = false;
-    membership.banType = null;
-    membership.banExpiresAt = null;
-    membership.banReason = '';
-    await membership.save();
-
-    await restorePostsOfUnbannedUser(membership.communityId, membership.userId);
-  }
+  const now = new Date();
+  await Promise.all([
+    Membership.updateMany(
+      {
+        isBanned: true,
+        banType: 'temporary',
+        banExpiresAt: { $lte: now },
+      },
+      {
+        $set: {
+          isBanned: false,
+          banType: null,
+          banExpiresAt: null,
+          banReason: '',
+        },
+      }
+    ),
+    Membership.updateMany(
+      {
+        isMuted: true,
+        muteType: { $ne: 'permanent' },
+        muteExpiresAt: { $lte: now },
+      },
+      {
+        $set: {
+          isMuted: false,
+          muteType: null,
+          muteExpiresAt: null,
+          muteReason: '',
+        },
+      }
+    ),
+  ]);
 }
 
 function startBanCheck() {
-  const run = () => endExpiredBans().catch((err) => console.error('Ban check failed:', err.message));
+  const run = () => endExpiredBans().catch((err) => console.error('Ban/mute expiry check failed:', err.message));
 
   run();
   setInterval(run, 5 * 60 * 1000).unref();

@@ -279,7 +279,7 @@ router.post('/', requireAuth, async (req, res) => {
   if (membership?.isBanned && (!membership.banExpiresAt || new Date(membership.banExpiresAt) > new Date())) {
     return res.status(403).json({ message: membership.banReason ? `Banned from r/${selected.name}: ${membership.banReason}` : `You are banned from r/${selected.name}.` });
   }
-  if (membership?.isMuted && (!membership.muteExpiresAt || new Date(membership.muteExpiresAt) > new Date())) {
+  if (membership?.isMuted && (membership.muteType === 'permanent' || !membership.muteExpiresAt || new Date(membership.muteExpiresAt) > new Date())) {
     return res.status(403).json({ message: `You are muted in r/${selected.name}.` });
   }
 

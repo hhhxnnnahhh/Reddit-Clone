@@ -7,6 +7,7 @@ const { Community } = require('../models/Community');
 const { Membership } = require('../models/Membership');
 const { Notification } = require('../models/Notification');
 const { requireAuth } = require('../middleware/requireAuth');
+const { getOrderedModerators } = require('../middleware/requireModerator');
 
 const router = express.Router();
 
@@ -72,16 +73,13 @@ async function createReportAndNotify({ targetType, targetId, reporterId, reason,
     status: 'open',
   });
 
-  // Notify all community moderators except the reporter
+  // Notify all active community moderators except the reporter (excludes resigned creators)
   if (communityId) {
-    const [community, modMemberships] = await Promise.all([
-      Community.findById(communityId).select('name createdBy').lean(),
-      Membership.find({ communityId, role: 'moderator' }).select('userId').lean(),
-    ]);
+    const community = await Community.findById(communityId).select('name createdBy creatorResigned createdAt').lean();
 
     if (community) {
-      const modIds = new Set(modMemberships.map((m) => String(m.userId)));
-      if (community.createdBy) modIds.add(String(community.createdBy));
+      const moderators = await getOrderedModerators(community);
+      const modIds = new Set(moderators.map((m) => String(m.id)));
       modIds.delete(String(reporterId));
 
       const snippet = postTitle.length > 60 ? `${postTitle.slice(0, 60)}...` : postTitle;

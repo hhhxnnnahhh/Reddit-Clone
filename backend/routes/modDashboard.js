@@ -7,9 +7,13 @@ const { Comment } = require('../models/Comment');
 const { User } = require('../models/User');
 const { Report } = require('../models/Report');
 const { ModLog } = require('../models/ModLog');
-const { hidePostsOfBannedUser, restorePostsOfUnbannedUser } = require('../services/banService');
 const { requireAuth } = require('../middleware/requireAuth');
-const { requireModerator } = require('../middleware/requireModerator');
+const {
+  requireModerator,
+  isCommunityModerator,
+  getOrderedModerators,
+  getModeratorRank,
+} = require('../middleware/requireModerator');
 
 const router = express.Router({ mergeParams: true });
 router.use(requireAuth, requireModerator);
@@ -82,9 +86,10 @@ router.get('/queue', async (req, res, next) => {
     const communityPostIds = await Post.find({ communityId }).distinct('_id');
 
     if (tab === 'reported') {
+      // Reporter identity is kept private and never populated or returned to moderators
       const openReports = await Report.find({ communityId, status: 'open' })
         .sort({ createdAt: -1 })
-        .populate('reporterId', 'username')
+        .select('targetType targetId reason details createdAt')
         .lean();
 
       const postIds = [];
@@ -96,7 +101,6 @@ router.get('/queue', async (req, res, next) => {
           id: String(r._id),
           reason: r.reason,
           details: r.details,
-          reporter: r.reporterId?.username || 'anonymous',
           createdAt: r.createdAt,
         });
         if (r.targetType === 'post') postIds.push(r.targetId);
@@ -266,6 +270,7 @@ router.post('/queue/action', async (req, res, next) => {
       const authorId = doc.authorId ?? doc.author;
 
       if (action === 'approve') {
+        const wasHiddenComment = targetType === 'comment' && doc.isRemoved && !doc.isDeleted;
         doc.status = 'approved';
         doc.isRemoved = false;
         doc.removedBy = null;
@@ -273,17 +278,27 @@ router.post('/queue/action', async (req, res, next) => {
         doc.removedAt = null;
         doc.autoFlagged = false;
         await doc.save();
+        if (wasHiddenComment && !doc.parentCommentId) {
+          await Post.updateOne({ _id: doc.postId }, { $inc: { commentsCount: 1 } });
+        }
         await Report.updateMany(
           { communityId, targetType, targetId, status: 'open' },
           { $set: { status: 'resolved', resolvedBy: req.user._id, resolvedAt: new Date() } }
         );
       } else if (action === 'remove' || action === 'spam') {
+        const wasVisibleComment = targetType === 'comment' && !doc.isRemoved && !doc.isDeleted;
         doc.status = action === 'spam' ? 'spam' : 'removed';
         doc.isRemoved = true;
         doc.removedBy = req.user._id;
         doc.removalReason = resolvedReason || (action === 'spam' ? 'Marked as spam' : 'Removed by moderator');
         doc.removedAt = new Date();
         await doc.save();
+        if (wasVisibleComment && !doc.parentCommentId) {
+          await Post.updateOne(
+            { _id: doc.postId, commentsCount: { $gt: 0 } },
+            { $inc: { commentsCount: -1 } }
+          );
+        }
         await Report.updateMany(
           { communityId, targetType, targetId, status: 'open' },
           { $set: { status: 'resolved', resolvedBy: req.user._id, resolvedAt: new Date() } }
@@ -376,34 +391,61 @@ router.patch('/posts/:postId/controls', async (req, res, next) => {
 });
 
 // GET /api/communities/:name/mod/users?q=...
+// Privacy-preserving: returns only moderation-relevant records (banned, muted, approved, moderators, warned, flaired)
+// rather than exposing the full subscriber list.
 router.get('/users', async (req, res, next) => {
   try {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-    const memberships = await Membership.find({ communityId: req.community._id })
-      .populate('userId', 'username displayName avatarUrl karma createdAt')
-      .lean();
+    const [memberships, orderedMods] = await Promise.all([
+      Membership.find({
+        communityId: req.community._id,
+        $or: [
+          { isBanned: true },
+          { isMuted: true },
+          { isApprovedContributor: true },
+          { role: 'moderator' },
+          { warningsCount: { $gt: 0 } },
+          { userFlair: { $ne: '' } },
+        ],
+      })
+        .populate('userId', 'username displayName avatarUrl karma createdAt')
+        .lean(),
+      getOrderedModerators(req.community),
+    ]);
+
+    const modRankById = new Map(orderedMods.map((m) => [m.id, m.rank]));
+    const myRank = modRankById.has(String(req.user._id)) ? modRankById.get(String(req.user._id)) : -1;
 
     const members = memberships
       .filter((m) => m.userId)
-      .map((m) => ({
-        userId: String(m.userId._id),
-        username: m.userId.username,
-        displayName: m.userId.displayName || m.userId.username,
-        avatarUrl: m.userId.avatarUrl || null,
-        karma: m.userId.karma ?? 0,
-        accountAgeDays: accountAgeDays(m.userId.createdAt),
-        role: m.role,
-        isApprovedContributor: Boolean(m.isApprovedContributor),
-        isBanned: Boolean(m.isBanned),
-        banType: m.banType || null,
-        banExpiresAt: m.banExpiresAt || null,
-        banReason: m.banReason || '',
-        isMuted: Boolean(m.isMuted),
-        muteExpiresAt: m.muteExpiresAt || null,
-        muteReason: m.muteReason || '',
-        userFlair: m.userFlair || '',
-        warningsCount: m.warningsCount ?? 0,
-      }));
+      .map((m) => {
+        const uid = String(m.userId._id);
+        const modRank = modRankById.has(uid) ? modRankById.get(uid) : -1;
+        return {
+          userId: uid,
+          username: m.userId.username,
+          displayName: m.userId.displayName || m.userId.username,
+          avatarUrl: m.userId.avatarUrl || null,
+          karma: m.userId.karma ?? 0,
+          accountAgeDays: accountAgeDays(m.userId.createdAt),
+          role: modRank >= 0 ? 'moderator' : m.role,
+          isModerator: modRank >= 0,
+          modRank,
+          isSelf: uid === String(req.user._id),
+          isSubscribed: m.isSubscribed !== false,
+          isApprovedContributor: Boolean(m.isApprovedContributor),
+          isBanned: Boolean(m.isBanned),
+          banType: m.banType || null,
+          banExpiresAt: m.banExpiresAt || null,
+          banReason: m.banReason || '',
+          isMuted: Boolean(m.isMuted),
+          muteType: m.muteType || null,
+          muteExpiresAt: m.muteExpiresAt || null,
+          muteReason: m.muteReason || '',
+          userFlair: m.userFlair || '',
+          warningsCount: m.warningsCount ?? 0,
+        };
+      });
 
     let searchResults = [];
     if (q) {
@@ -412,16 +454,78 @@ router.get('/users', async (req, res, next) => {
         .select('username displayName avatarUrl karma createdAt')
         .limit(10)
         .lean();
-      searchResults = users.map((u) => ({
-        userId: String(u._id),
-        username: u.username,
-        displayName: u.displayName || u.username,
-        karma: u.karma ?? 0,
-        accountAgeDays: accountAgeDays(u.createdAt),
-      }));
+      searchResults = users.map((u) => {
+        const uid = String(u._id);
+        const modRank = modRankById.has(uid) ? modRankById.get(uid) : -1;
+        return {
+          userId: uid,
+          username: u.username,
+          displayName: u.displayName || u.username,
+          karma: u.karma ?? 0,
+          accountAgeDays: accountAgeDays(u.createdAt),
+          isModerator: modRank >= 0,
+          modRank,
+          isSelf: uid === String(req.user._id),
+        };
+      });
     }
 
-    res.json({ members, searchResults });
+    res.json({ members, searchResults, moderators: orderedMods, myRank });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/communities/:name/mod/leave - Resign as moderator (preserves subscription; allows last mod / creator to leave)
+router.post('/leave', async (req, res, next) => {
+  try {
+    const communityId = req.community._id;
+    const userId = req.user._id;
+
+    const existing = await Membership.findOne({ communityId, userId }).lean();
+    if (existing) {
+      const stillHasOtherState = Boolean(
+        existing.isSubscribed !== false ||
+        existing.isBanned ||
+        existing.isMuted ||
+        existing.isApprovedContributor ||
+        existing.userFlair ||
+        (existing.warningsCount || 0) > 0
+      );
+      if (stillHasOtherState) {
+        await Membership.updateOne(
+          { communityId, userId },
+          { $set: { role: 'member', moderatorAppointedAt: null } }
+        );
+      } else {
+        await Membership.deleteOne({ communityId, userId });
+      }
+    }
+
+    let updatedCommunity = req.community;
+    if (req.community.createdBy && req.community.createdBy.toString() === userId.toString()) {
+      updatedCommunity = await Community.findByIdAndUpdate(
+        communityId,
+        { $set: { creatorResigned: true } },
+        { new: true }
+      ).lean();
+    }
+
+    await logAction({
+      communityId,
+      moderatorId: userId,
+      action: 'leave_moderator',
+      targetType: 'user',
+      targetId: userId,
+      targetLabel: `u/${req.user.username}`,
+      reason: 'Moderator resigned',
+    });
+
+    const remaining = await getOrderedModerators(updatedCommunity);
+    res.json({
+      message: 'You have left the moderator team.',
+      remainingModerators: remaining.length,
+    });
   } catch (err) {
     next(err);
   }
@@ -452,6 +556,18 @@ router.post('/users/:userId/action', async (req, res, next) => {
       return res.status(400).json({ message: 'Invalid user moderation action.' });
     }
 
+    // Protect moderators from self-ban/self-mute and from being banned/muted while active moderators
+    if (['ban_temp', 'ban_perm', 'mute'].includes(action)) {
+      if (String(userId) === String(req.user._id)) {
+        return res.status(400).json({ message: 'Moderators cannot ban or mute themselves.' });
+      }
+      if (await isCommunityModerator(userId, req.community)) {
+        return res.status(403).json({
+          message: 'Cannot ban or mute an active moderator. Remove them as moderator first.',
+        });
+      }
+    }
+
     const update = {};
     if (action === 'ban_temp') {
       const banDays = Math.max(1, Math.min(365, Number(days) || 7));
@@ -470,12 +586,21 @@ router.post('/users/:userId/action', async (req, res, next) => {
       update.banExpiresAt = null;
       update.banReason = '';
     } else if (action === 'mute') {
-      const muteDays = Math.max(1, Math.min(365, Number(days) || 3));
-      update.isMuted = true;
-      update.muteExpiresAt = new Date(Date.now() + muteDays * 86400000);
-      update.muteReason = String(reason || '').trim();
+      if (days === 'permanent' || days === null) {
+        update.isMuted = true;
+        update.muteType = 'permanent';
+        update.muteExpiresAt = null;
+        update.muteReason = String(reason || '').trim();
+      } else {
+        const muteDays = Math.max(1, Math.min(365, Number(days) || 3));
+        update.isMuted = true;
+        update.muteType = 'temporary';
+        update.muteExpiresAt = new Date(Date.now() + muteDays * 86400000);
+        update.muteReason = String(reason || '').trim();
+      }
     } else if (action === 'unmute') {
       update.isMuted = false;
+      update.muteType = null;
       update.muteExpiresAt = null;
       update.muteReason = '';
     } else if (action === 'approve_contributor') {
@@ -488,16 +613,9 @@ router.post('/users/:userId/action', async (req, res, next) => {
 
     const membership = await Membership.findOneAndUpdate(
       { communityId: req.community._id, userId },
-      { $set: update, $setOnInsert: { role: 'member' } },
+      { $set: update, $setOnInsert: { role: 'member', isSubscribed: false } },
       { upsert: true, new: true }
     );
-
-    if (action === 'ban_temp' || action === 'ban_perm') {
-      await hidePostsOfBannedUser(req.community._id, userId, req.user._id);
-    }
-    if (action === 'unban') {
-      await restorePostsOfUnbannedUser(req.community._id, userId);
-    }
 
     await logAction({
       communityId: req.community._id,

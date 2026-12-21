@@ -9,6 +9,7 @@ const communitySchema = new mongoose.Schema({
   url: { type: String },
   createdAt: { type: Date, default: Date.now },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  creatorResigned: { type: Boolean, default: false },
   topics: [{ type: String }],
   membersCount: { type: Number, default: 0 },
   requirePostApproval: { type: Boolean, default: true },

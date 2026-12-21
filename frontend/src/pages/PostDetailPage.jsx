@@ -241,6 +241,7 @@ export default function PostDetailPage({
       {/* Comments and nested replies */}
       <CommentSection
         postId={post.id}
+        communityName={communityNameSlug}
         isModerator={isModerator}
         isLocked={Boolean(post.isLocked)}
       />

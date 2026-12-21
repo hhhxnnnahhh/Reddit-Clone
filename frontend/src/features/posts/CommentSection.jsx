@@ -6,7 +6,7 @@ import { usePosts } from './usePosts'
 import CommentForm from './CommentForm'
 import CommentThread from './CommentThread'
 
-export default function CommentSection({ postId, isModerator, isLocked = false }) {
+export default function CommentSection({ postId, communityName = '', isModerator, isLocked = false }) {
   const { user } = usePosts()
   const [comments, setComments] = useState([])
   const [loading, setLoading] = useState(true)
@@ -111,6 +111,7 @@ export default function CommentSection({ postId, isModerator, isLocked = false }
               comment={comment}
               currentUser={user}
               isModerator={isModerator}
+              communityName={communityName}
               isLocked={isLocked}
               allComments={comments}
               postId={postId}
