@@ -11,6 +11,26 @@ const router = express.Router();
 // GET /api/posts/:postId and the feed routes live in postFeed.js
 router.use(feedRoutes);
 
+// Saves a vote (1, -1 or 0 to remove it) and returns the vote that was there before, or null
+async function saveVote(userId, postId, value) {
+  if (value === 0) {
+    return Vote.findOneAndDelete({ userId, postId });
+  }
+
+  // If two first votes arrive together, one of them gets a duplicate error and just tries again
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await Vote.findOneAndUpdate(
+        { userId, postId },
+        { $set: { value } },
+        { upsert: true, new: false }
+      );
+    } catch (err) {
+      if (err.code !== 11000 || attempt === 2) throw err;
+    }
+  }
+}
+
 // POST /api/posts/:postId/vote  (body: { value: 1 | -1 | 0 })
 router.post('/:postId/vote', requireAuth, async (req, res, next) => {
   try {
@@ -29,46 +49,24 @@ router.post('/:postId/vote', requireAuth, async (req, res, next) => {
       return res.status(404).json({ message: 'Post not found' });
     }
 
-    const existing = await Vote.findOne({ userId: req.user._id, postId: post._id });
-    const prevValue = existing ? existing.value : 0;
+    // The vote is saved in one step that also gives back the old vote,
+    // so requests sent at the same moment can never count the same old vote twice
+    const previous = await saveVote(req.user._id, post._id, value);
+    const prevValue = previous ? previous.value : 0;
 
-    if (prevValue !== value) {
-      let upvoteDelta = 0;
-      let downvoteDelta = 0;
+    const upvoteDelta = (value === 1 ? 1 : 0) - (prevValue === 1 ? 1 : 0);
+    const downvoteDelta = (value === -1 ? 1 : 0) - (prevValue === -1 ? 1 : 0);
 
-      if (prevValue === 1) upvoteDelta -= 1;
-      if (prevValue === -1) downvoteDelta -= 1;
-      if (value === 1) upvoteDelta += 1;
-      if (value === -1) downvoteDelta += 1;
-
-      if (value === 0 && existing) {
-        await Vote.deleteOne({ _id: existing._id });
-      } else if (value !== 0) {
-        await Vote.findOneAndUpdate(
-          { userId: req.user._id, postId: post._id },
-          { $set: { value } },
-          { upsert: true, new: true }
-        );
-      }
-
-      const updatedPost = await Post.findByIdAndUpdate(
-        post._id,
-        { $inc: { upvotes: upvoteDelta, downvotes: downvoteDelta } },
-        { new: true }
-      );
-
-      return res.json({
-        postId: updatedPost._id.toString(),
-        upvotes: updatedPost.upvotes,
-        downvotes: updatedPost.downvotes,
-        userVote: value,
-      });
-    }
+    const updatedPost = await Post.findByIdAndUpdate(
+      post._id,
+      { $inc: { upvotes: upvoteDelta, downvotes: downvoteDelta } },
+      { new: true }
+    );
 
     return res.json({
-      postId: post._id.toString(),
-      upvotes: post.upvotes,
-      downvotes: post.downvotes,
+      postId: updatedPost._id.toString(),
+      upvotes: updatedPost.upvotes,
+      downvotes: updatedPost.downvotes,
       userVote: value,
     });
   } catch (err) {

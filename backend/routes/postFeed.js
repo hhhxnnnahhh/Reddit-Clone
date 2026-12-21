@@ -1,6 +1,7 @@
 const { Router } = require('express');
 const { Types, isObjectIdOrHexString } = require('mongoose');
 const { Post, postTypes, postFlairs } = require('../models/Post');
+const { getKarma } = require('../services/karma');
 const { Community } = require('../models/Community');
 const { User } = require('../models/User');
 const { Vote } = require('../models/Vote');
@@ -288,12 +289,14 @@ router.post('/', requireAuth, async (req, res) => {
   const hitWord = (filters.bannedWords || []).find((w) => w && textToCheck.includes(String(w).toLowerCase()));
   const userAgeDays = Math.floor((Date.now() - new Date(req.user.createdAt).getTime()) / 86400000);
   const belowAge = (filters.minAccountAgeDays || 0) > 0 && userAgeDays < filters.minAccountAgeDays;
-  const belowKarma = (filters.minKarma || 0) > 0 && (req.user.karma || 0) < filters.minKarma;
+  // The stored User.karma number is never updated, so the karma is counted from the real votes
+  const karma = (filters.minKarma || 0) > 0 ? await getKarma(req.user._id) : 0;
+  const belowKarma = (filters.minKarma || 0) > 0 && karma < filters.minKarma;
 
   let filterReason = '';
   if (hitWord) filterReason = `Matched banned keyword: "${hitWord}"`;
   else if (belowAge) filterReason = `Account age (${userAgeDays}d) below minimum (${filters.minAccountAgeDays}d)`;
-  else if (belowKarma) filterReason = `Account karma (${req.user.karma || 0}) below minimum (${filters.minKarma})`;
+  else if (belowKarma) filterReason = `Account karma (${karma}) below minimum (${filters.minKarma})`;
 
   const autoRemove = Boolean(filterReason && filters.action === 'remove');
   const autoFlag = Boolean(filterReason && filters.action !== 'remove');

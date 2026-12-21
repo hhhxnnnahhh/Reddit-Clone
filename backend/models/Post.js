@@ -8,7 +8,6 @@ const postSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true, maxlength: 300 },
     content: { type: String, default: '' },
     type: { type: String, enum: postTypes, default: 'text' },
-    flair: { type: String, enum: [...postFlairs, ''], default: '' },
     linkUrl: String,
     image: { type: Buffer, select: false },
     imageType: { type: String, select: false },
