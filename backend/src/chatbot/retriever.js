@@ -1,10 +1,10 @@
 const { searchPosts } = require("./vectorStore");
 
 // A post is used only if it is close enough to the question
-const MAX_DISTANCE = 1.05;
+const MAX_DISTANCE = 0.85;
 
 // ...and not much worse than the best match
-const MAX_GAP_FROM_BEST = 0.3;
+const MAX_GAP_FROM_BEST = 0.2;
 
 async function retrievePosts(question, limit = 6) {
   const results = await searchPosts(question, limit);

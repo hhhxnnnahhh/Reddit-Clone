@@ -1,5 +1,5 @@
 const { Post } = require("../../models/Post");
-const { addPost, removePost } = require("./vectorStore");
+const { addPost, removePost, getIndexedIds } = require("./vectorStore");
 
 // Posts the chatbot is allowed to read
 const INDEXABLE_QUERY = {
@@ -15,7 +15,7 @@ function canBeIndexed(post) {
   return !post.isRemoved && ["active", "approved"].includes(status) && Boolean(post.title);
 }
 
-// Update ChromaDB after one change in the posts collection
+// Update the chatbot index after one change in the posts collection
 async function handleChange(change) {
   try {
     const id = change.documentKey._id.toString();
@@ -54,6 +54,28 @@ async function handleChange(change) {
   }
 }
 
+// When the server starts, index the posts the chatbot does not know yet
+async function indexMissingPosts() {
+  try {
+    const indexedIds = new Set(await getIndexedIds());
+    const posts = await Post.find(INDEXABLE_QUERY, { title: 1, content: 1, communityName: 1 });
+    const missing = posts.filter((post) => !indexedIds.has(post._id.toString()));
+
+    for (const post of missing) {
+      await addPost({
+        id: post._id.toString(),
+        title: post.title,
+        content: post.content,
+        community: post.communityName,
+      });
+    }
+
+    console.log(`Chatbot index: added ${missing.length} missing posts`);
+  } catch (error) {
+    console.error("Chatbot index catch-up stopped:", error.message);
+  }
+}
+
 // Watch the posts collection so the chatbot always knows the newest posts
 function startAutoIndex() {
   try {
@@ -74,6 +96,8 @@ function startAutoIndex() {
   } catch (error) {
     console.error("Chatbot auto-index could not start:", error.message);
   }
+
+  indexMissingPosts();
 }
 
 module.exports = {
