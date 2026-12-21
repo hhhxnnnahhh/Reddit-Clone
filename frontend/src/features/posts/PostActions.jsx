@@ -12,6 +12,7 @@ import {
   Pencil,
   Pin,
   RotateCcw,
+  Shield,
   Trash2,
   Unlock,
   X,
@@ -184,7 +185,7 @@ export default function PostActions({ post, user, account, onDelete, allowModera
             <Pencil size={15} /> Edit
           </Link>
         )}
-        {ownPost && !post.isRemoved && !allowModeration && (
+        {ownPost && !post.isRemoved && (
           <button
             type="button"
             className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 text-xs font-semibold text-red-600 hover:bg-red-500/20 dark:text-red-400"
@@ -259,6 +260,21 @@ export default function PostActions({ post, user, account, onDelete, allowModera
           >
             <Pin size={14} /> {post.isPinned ? 'Unpin Post' : 'Pin Post'}
           </button>
+          {ownPost && (
+            <button
+              type="button"
+              className={`${modBtnBase} border-green-600/30 bg-green-600/15 text-green-700 hover:bg-green-600/25 dark:text-green-400`}
+              disabled={busy}
+              onClick={() =>
+                handlePostControl(
+                  { isDistinguished: !post.isDistinguished },
+                  !post.isDistinguished ? 'Post distinguished as MOD.' : 'MOD badge removed from post.'
+                )
+              }
+            >
+              <Shield size={14} /> {post.isDistinguished ? 'Undistinguish' : 'Distinguish'}
+            </button>
+          )}
           <select
             aria-label="Edit post flair"
             disabled={busy}

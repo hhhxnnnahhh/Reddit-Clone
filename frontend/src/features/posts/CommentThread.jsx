@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { Reply, RotateCcw, Trash2 } from 'lucide-react'
+import { Reply, RotateCcw, Shield, Trash2 } from 'lucide-react'
 import {
   createComment,
   editComment,
@@ -147,7 +147,21 @@ export default function CommentThread({
     }
   }
 
+  async function handleDistinguish() {
+    if (!communityName) return
+    try {
+      await api.patch(`/communities/${encodeURIComponent(communityName)}/mod/comments/${encodeURIComponent(comment._id)}/distinguish`, {
+        isDistinguished: !comment.isDistinguished,
+      })
+      setError('')
+      await onCommentsChanged?.()
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Could not update MOD badge.')
+    }
+  }
+
   const canModRemove = Boolean(isModerator && communityName && !isOwner && !comment.isRemoved)
+  const canDistinguish = Boolean(isModerator && isOwner && communityName && !comment.isRemoved)
 
   const childrenContainer =
     'ml-[13px] flex flex-col gap-4 border-l-2 border-border pl-4 transition-colors hover:border-primary'
@@ -214,8 +228,8 @@ export default function CommentThread({
           u/{comment.authorId?.username || '[deleted]'}
         </span>
 
-        {isModerator && isOwner && (
-          <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+        {comment.isDistinguished && (
+          <span className="rounded-md bg-green-600/15 px-1.5 py-0.5 text-[10px] font-bold text-green-700 dark:text-green-400">
             MOD
           </span>
         )}
@@ -322,6 +336,17 @@ export default function CommentThread({
               onClick={handleModRemove}
             >
               <Trash2 size={13} /> Remove
+            </button>
+          )}
+
+          {/* Distinguish (moderator's own comment) */}
+          {canDistinguish && (
+            <button
+              type="button"
+              className="flex items-center gap-1 py-1 text-xs font-bold text-green-700 transition-colors hover:text-green-800 dark:text-green-400"
+              onClick={handleDistinguish}
+            >
+              <Shield size={13} /> {comment.isDistinguished ? 'Undistinguish' : 'Distinguish'}
             </button>
           )}
 

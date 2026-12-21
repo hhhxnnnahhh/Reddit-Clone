@@ -31,6 +31,7 @@ const postSchema = new mongoose.Schema(
     isPinned: { type: Boolean, default: false },
     isNsfw: { type: Boolean, default: false },
     isSpoiler: { type: Boolean, default: false },
+    isDistinguished: { type: Boolean, default: false },
     flair: { type: String, default: '', trim: true },
     editedAt: { type: Date, default: null },
     reportsIgnored: { type: Boolean, default: false },

@@ -274,7 +274,7 @@ function PostEditor({ post, draft, original, communities, selectedCommunity }) {
           ) : (
             <p className="text-xs text-muted">No specific rules set for r/{fields.community} yet. Please follow standard community guidelines.</p>
           )}
-          {communityDetails?.requirePostApproval !== false && fields.community && (
+          {Boolean(communityDetails?.requirePostApproval) && fields.community && (
             <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">
               Note: Posts in r/{fields.community} require moderator approval before appearing in the public feed.
             </p>

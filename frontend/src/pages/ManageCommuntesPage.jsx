@@ -89,7 +89,17 @@ export default function ManageCommunitiesPage() {
                 <p className="mt-1 text-xs text-muted">{community.members.toLocaleString()} members</p>
               </div>
 
-              <CommunityMembership community={community} user={user} />
+              <div className="flex flex-wrap items-center gap-2">
+                {isMod && (
+                  <Link
+                    to={`/r/${encodeURIComponent(community.name)}/mod`}
+                    className="inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-sm font-semibold hover:bg-surface-hover"
+                  >
+                    Mod Dashboard
+                  </Link>
+                )}
+                <CommunityMembership community={community} user={user} />
+              </div>
             </div>
           );
         })}
