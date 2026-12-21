@@ -6,7 +6,7 @@ A full-stack Reddit clone built for the Web Development (Fall 2026) course. User
 |---|---|
 | **Live site** | https://reddit-clone-henna.vercel.app/ |
 | **Repository** | https://github.com/hhhxnnnahhh/Reddit-Clone |
-| **API documentation** | [`docs/API.md`](docs/API.md) and the [Postman collection](docs/postman/Reddit-Clone-API.postman_collection.json) |
+| **API documentation** | [Published on Postman](https://documenter.getpostman.com/view/57073613/2sBYPzVAVg), [`docs/API.md`](docs/API.md) and the [Postman collection](docs/postman/Reddit-Clone-API.postman_collection.json) |
 | **Report** | [`docs/REPORT.pdf`](docs/REPORT.pdf) |
 
 ## Features
