@@ -65,7 +65,13 @@ router.post('/', requireAuth, async (req, res) => {
     throw err;
   }
   try {
-    await Membership.create({ communityId: community._id, userId: req.user._id, role: 'moderator' });
+    await Membership.create({
+      communityId: community._id,
+      userId: req.user._id,
+      role: 'moderator',
+      isSubscribed: true,
+      moderatorAppointedAt: new Date(),
+    });
   } catch (err) {
     await Community.deleteOne({ _id: community._id });
     throw err;

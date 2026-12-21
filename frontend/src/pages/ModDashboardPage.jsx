@@ -50,12 +50,6 @@ const SECTIONS = [
   { id: 'logs', label: 'Mod Log', icon: AlertTriangle },
 ]
 
-const SETTINGS_TABS = [
-  { id: 'rules', label: 'Rules & Reasons' },
-  { id: 'flairs', label: 'Flairs' },
-  { id: 'filters', label: 'Safety Filters' },
-]
-
 const USERS_TABS = [
   { id: 'list', label: 'Moderation List' },
   { id: 'team', label: 'Mod Team' },
@@ -97,8 +91,10 @@ export default function ModDashboardPage() {
     : 'reported'
 
   const [section, setSection] = useState('queue')
-  const [settingsTab, setSettingsTab] = useState('rules')
   const [usersTab, setUsersTab] = useState('list')
+  const [showAddRule, setShowAddRule] = useState(false)
+  const [showAddReason, setShowAddReason] = useState(false)
+  const [showAutoFilters, setShowAutoFilters] = useState(false)
   const [queueTab, setQueueTab] = useState(initialTab)
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0)
 
@@ -116,7 +112,7 @@ export default function ModDashboardPage() {
   const [customReason, setCustomReason] = useState('')
 
   const [settings, setSettings] = useState({
-    requirePostApproval: true,
+    requirePostApproval: false,
     rules: [],
     removalReasons: [],
     postFlairs: [],
@@ -154,7 +150,7 @@ export default function ModDashboardPage() {
 
   const applySettings = useCallback((data) => {
     setSettings({
-      requirePostApproval: data.requirePostApproval !== false,
+      requirePostApproval: Boolean(data.requirePostApproval),
       rules: data.rules || [],
       removalReasons: data.removalReasons || [],
       postFlairs: data.postFlairs || [],
@@ -1074,11 +1070,11 @@ export default function ModDashboardPage() {
                                 >
                                   Mute ({muteDuration === 'permanent' ? 'Perm' : `${muteDuration}d`})
                                 </button>
+                                <button type="button" disabled={busy} className={btnClass} onClick={() => handleUserAction(u.userId, 'approve_contributor')}>
+                                  Approve
+                                </button>
                               </>
                             )}
-                            <button type="button" disabled={busy} className={btnClass} onClick={() => handleUserAction(u.userId, 'approve_contributor')}>
-                              Approve
-                            </button>
                           </div>
                         </div>
                       )
@@ -1090,7 +1086,7 @@ export default function ModDashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap gap-1.5">
                   {[
-                    { id: 'all', label: 'All Mod Records' },
+                    { id: 'all', label: 'All Users' },
                     { id: 'banned', label: 'Banned' },
                     { id: 'muted', label: 'Muted' },
                     { id: 'approved', label: 'Approved' },
@@ -1105,7 +1101,6 @@ export default function ModDashboardPage() {
                     </button>
                   ))}
                 </div>
-                <span className="text-[11px] text-muted">Regular subscriber list is hidden for privacy.</span>
               </div>
 
               {usersLoading && !usersData.members.length ? (
@@ -1165,16 +1160,16 @@ export default function ModDashboardPage() {
                                   <VolumeX size={12} /> Mute ({muteDuration === 'permanent' ? 'Perm' : `${muteDuration}d`})
                                 </button>
                               )}
+                              <button
+                                type="button"
+                                disabled={busy}
+                                className={btnClass}
+                                onClick={() => handleUserAction(m.userId, m.isApprovedContributor ? 'remove_contributor' : 'approve_contributor')}
+                              >
+                                {m.isApprovedContributor ? 'Unapprove' : 'Approve'}
+                              </button>
                             </>
                           )}
-                          <button
-                            type="button"
-                            disabled={busy}
-                            className={btnClass}
-                            onClick={() => handleUserAction(m.userId, m.isApprovedContributor ? 'remove_contributor' : 'approve_contributor')}
-                          >
-                            {m.isApprovedContributor ? 'Unapprove' : 'Approve'}
-                          </button>
                           <select
                             aria-label={`User flair for ${m.username}`}
                             disabled={busy}
@@ -1193,7 +1188,7 @@ export default function ModDashboardPage() {
                   })}
                   {!displayedMembers.length && (
                     <p className={`${cardClass} text-sm text-muted`}>
-                      No moderation records yet. Use the search box above to find a user.
+                      No community users found yet. Use the search box above to find any user.
                     </p>
                   )}
                 </div>
@@ -1203,30 +1198,146 @@ export default function ModDashboardPage() {
         </div>
       )}
 
-      {/* 3. SETTINGS (Rules & Reasons | Flairs | Safety Filters) */}
+      {/* 3. SETTINGS (Simplified single-column cards) */}
       {section === 'settings' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap gap-1 rounded-xl border border-border bg-surface p-1">
-            {SETTINGS_TABS.map((t) => (
+          {/* Card 1: Posting & Safety */}
+          <div className={`${cardClass} space-y-3`}>
+            <h2 className="text-sm font-bold">Posting & Safety</h2>
+
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-page p-3">
+              <input
+                type="checkbox"
+                className="mt-0.5 shrink-0"
+                disabled={busy}
+                checked={Boolean(settings.requirePostApproval)}
+                onChange={(e) =>
+                  saveSettingsPatch(
+                    { requirePostApproval: e.target.checked },
+                    e.target.checked
+                      ? 'Post approval enabled — new non-mod posts will wait in Pending.'
+                      : 'Post approval disabled — new posts publish immediately.'
+                  )
+                }
+              />
+              <span className="text-xs leading-relaxed">
+                <strong className="block text-text">Require post approval</strong>
+                <span className="text-muted">Non-moderator posts wait in Pending queue before going live</span>
+              </span>
+            </label>
+
+            <div className="rounded-lg border border-border bg-page">
               <button
-                key={t.id}
                 type="button"
-                onClick={() => setSettingsTab(t.id)}
-                className={`min-h-8 rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
-                  settingsTab === t.id
-                    ? 'bg-primary text-white'
-                    : 'text-muted hover:bg-surface-hover hover:text-text'
-                }`}
+                aria-expanded={showAutoFilters}
+                onClick={() => setShowAutoFilters((v) => !v)}
+                className="flex w-full items-center justify-between gap-2 p-3 text-left"
               >
-                {t.label}
+                <span className="text-xs">
+                  <strong className="block text-text">Auto-Filters</strong>
+                  <span className="text-muted">
+                    {settings.safetyFilters?.bannedWords?.length ?? 0} banned word{(settings.safetyFilters?.bannedWords?.length ?? 0) === 1 ? '' : 's'}
+                    {' · '}Min age {settings.safetyFilters?.minAccountAgeDays ?? 0}d
+                    {' · '}Min karma {settings.safetyFilters?.minKarma ?? 0}
+                    {' · '}Action: {settings.safetyFilters?.action === 'remove' ? 'Remove' : 'Flag'}
+                  </span>
+                </span>
+                {showAutoFilters ? <ChevronUp size={15} className="shrink-0 text-muted" /> : <ChevronDown size={15} className="shrink-0 text-muted" />}
               </button>
-            ))}
+
+              {showAutoFilters && (
+                <div className="space-y-3 border-t border-border p-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold">Banned Words (comma-separated)</label>
+                    <input
+                      type="text"
+                      value={bannedWordsText}
+                      onChange={(e) => setBannedWordsText(e.target.value)}
+                      placeholder="spamlink, scam, giveaway..."
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold">Min Age (days)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={settings.safetyFilters.minAccountAgeDays ?? 0}
+                        onChange={(e) => setSettings({
+                          ...settings,
+                          safetyFilters: { ...settings.safetyFilters, minAccountAgeDays: Number(e.target.value) || 0 },
+                        })}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold">Min Karma</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={settings.safetyFilters.minKarma ?? 0}
+                        onChange={(e) => setSettings({
+                          ...settings,
+                          safetyFilters: { ...settings.safetyFilters, minKarma: Number(e.target.value) || 0 },
+                        })}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold">Auto Action</label>
+                      <select
+                        value={settings.safetyFilters.action || 'flag'}
+                        onChange={(e) => setSettings({
+                          ...settings,
+                          safetyFilters: { ...settings.safetyFilters, action: e.target.value },
+                        })}
+                        className={inputClass}
+                      >
+                        <option value="flag">Flag (Reported queue)</option>
+                        <option value="remove">Remove</option>
+                      </select>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className={primaryBtnClass}
+                    onClick={() => {
+                      const bannedWords = bannedWordsText.split(',').map((w) => w.trim()).filter(Boolean)
+                      saveSettingsPatch(
+                        { safetyFilters: { ...settings.safetyFilters, bannedWords } },
+                        'Auto-filters saved.'
+                      )
+                    }}
+                  >
+                    Save Filters
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
-          {settingsTab === 'rules' && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className={`${cardClass} space-y-3`}>
+          {/* Card 2: Community Rules */}
+          <div className={`${cardClass} space-y-3`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
                 <h2 className="text-sm font-bold">Community Rules</h2>
+                <span className="rounded-full bg-surface-hover px-2 py-0.5 text-[11px] font-semibold text-muted">
+                  {settings.rules.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                className={showAddRule ? btnClass : primaryBtnClass}
+                onClick={() => setShowAddRule((v) => !v)}
+              >
+                {showAddRule ? 'Cancel' : '+ Add Rule'}
+              </button>
+            </div>
+
+            {showAddRule && (
+              <div className="space-y-2 rounded-lg border border-border bg-page p-3">
                 <input
                   type="text"
                   placeholder="Rule title"
@@ -1234,57 +1345,97 @@ export default function ModDashboardPage() {
                   onChange={(e) => setNewRule({ ...newRule, title: e.target.value })}
                   className={inputClass}
                 />
-                <textarea
-                  placeholder="Rule description"
+                <input
+                  type="text"
+                  placeholder="Short description (optional)"
                   value={newRule.description}
                   onChange={(e) => setNewRule({ ...newRule, description: e.target.value })}
                   className={inputClass}
-                  rows={2}
                 />
-                <select
-                  className={inputClass}
-                  value={newRule.removalReasonId}
-                  onChange={(e) => setNewRule({ ...newRule, removalReasonId: e.target.value })}
-                >
-                  <option value="">Link removal reason (optional)</option>
-                  {settings.removalReasons.map((r) => (
-                    <option key={r.id} value={r.id}>{r.title}</option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  disabled={busy || !newRule.title.trim()}
-                  className={primaryBtnClass}
-                  onClick={() => {
-                    const updated = [...settings.rules, { ...newRule, title: newRule.title.trim() }]
-                    setNewRule({ title: '', description: '', removalReasonId: '' })
-                    saveSettingsPatch({ rules: updated }, 'Rule added.')
-                  }}
-                >
-                  Add Rule
-                </button>
-                <ul className="space-y-2 pt-1">
-                  {settings.rules.map((r, idx) => (
-                    <li key={idx} className="flex items-start justify-between gap-2 rounded-lg border border-border p-2.5 text-xs">
-                      <div className="min-w-0">
-                        <p className="font-semibold">{idx + 1}. {r.title}</p>
-                        {r.description && <p className="mt-0.5 text-muted">{r.description}</p>}
-                      </div>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className={btnClass}
-                        onClick={() => saveSettingsPatch({ rules: settings.rules.filter((_, i) => i !== idx) }, 'Rule removed.')}
-                      >
-                        Delete
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                {settings.removalReasons.length > 0 && (
+                  <select
+                    className={inputClass}
+                    value={newRule.removalReasonId}
+                    onChange={(e) => setNewRule({ ...newRule, removalReasonId: e.target.value })}
+                  >
+                    <option value="">Link removal reason (optional)</option>
+                    {settings.removalReasons.map((r) => (
+                      <option key={r.id} value={r.id}>{r.title}</option>
+                    ))}
+                  </select>
+                )}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={busy || !newRule.title.trim()}
+                    className={primaryBtnClass}
+                    onClick={() => {
+                      const updated = [...settings.rules, { ...newRule, title: newRule.title.trim() }]
+                      setNewRule({ title: '', description: '', removalReasonId: '' })
+                      setShowAddRule(false)
+                      saveSettingsPatch({ rules: updated }, 'Rule added.')
+                    }}
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    className={btnClass}
+                    onClick={() => {
+                      setNewRule({ title: '', description: '', removalReasonId: '' })
+                      setShowAddRule(false)
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
               </div>
+            )}
 
-              <div className={`${cardClass} space-y-3`}>
-                <h2 className="text-sm font-bold">Saved Removal Reasons</h2>
+            {settings.rules.length > 0 ? (
+              <ul className="space-y-2">
+                {settings.rules.map((r, idx) => (
+                  <li key={idx} className="flex items-start justify-between gap-2 rounded-lg border border-border p-2.5 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{idx + 1}. {r.title}</p>
+                      {r.description && <p className="mt-0.5 text-muted">{r.description}</p>}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className={btnClass}
+                      onClick={() => saveSettingsPatch({ rules: settings.rules.filter((_, i) => i !== idx) }, 'Rule removed.')}
+                    >
+                      Delete
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted">No rules yet.</p>
+            )}
+          </div>
+
+          {/* Card 3: Removal Reasons */}
+          <div className={`${cardClass} space-y-3`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold">Removal Reasons</h2>
+                <span className="rounded-full bg-surface-hover px-2 py-0.5 text-[11px] font-semibold text-muted">
+                  {settings.removalReasons.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                className={showAddReason ? btnClass : primaryBtnClass}
+                onClick={() => setShowAddReason((v) => !v)}
+              >
+                {showAddReason ? 'Cancel' : '+ Add Reason'}
+              </button>
+            </div>
+
+            {showAddReason && (
+              <div className="space-y-2 rounded-lg border border-border bg-page p-3">
                 <input
                   type="text"
                   placeholder="Template title (e.g. No Self-Promotion)"
@@ -1293,79 +1444,72 @@ export default function ModDashboardPage() {
                   className={inputClass}
                 />
                 <textarea
-                  placeholder="Removal message sent to the author..."
+                  rows={2}
+                  placeholder="Message sent when removing content..."
                   value={newReason.message}
                   onChange={(e) => setNewReason({ ...newReason, message: e.target.value })}
                   className={inputClass}
-                  rows={2}
                 />
-                <button
-                  type="button"
-                  disabled={busy || !newReason.title.trim() || !newReason.message.trim()}
-                  className={primaryBtnClass}
-                  onClick={() => {
-                    const updated = [...settings.removalReasons, { id: crypto.randomUUID(), ...newReason }]
-                    setNewReason({ title: '', message: '' })
-                    saveSettingsPatch({ removalReasons: updated }, 'Removal reason saved.')
-                  }}
-                >
-                  Save Removal Reason
-                </button>
-                <ul className="space-y-2 pt-1">
-                  {settings.removalReasons.map((r) => (
-                    <li key={r.id} className="flex items-start justify-between gap-2 rounded-lg border border-border p-2.5 text-xs">
-                      <div className="min-w-0">
-                        <p className="font-semibold">{r.title}</p>
-                        <p className="mt-0.5 text-muted">{r.message}</p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className={btnClass}
-                        onClick={() => saveSettingsPatch({ removalReasons: settings.removalReasons.filter((x) => x.id !== r.id) }, 'Removal reason deleted.')}
-                      >
-                        Delete
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
-
-          {settingsTab === 'flairs' && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className={`${cardClass} space-y-3`}>
-                <h2 className="text-sm font-bold">Post Flairs</h2>
                 <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Flair text (e.g. Discussion)"
-                    value={newPostFlair.text}
-                    onChange={(e) => setNewPostFlair({ ...newPostFlair, text: e.target.value })}
-                    className={inputClass}
-                  />
-                  <input
-                    type="color"
-                    aria-label="Post flair color"
-                    value={newPostFlair.color}
-                    onChange={(e) => setNewPostFlair({ ...newPostFlair, color: e.target.value })}
-                    className="h-9 w-12 shrink-0 rounded border border-border"
-                  />
+                  <button
+                    type="button"
+                    disabled={busy || !newReason.title.trim() || !newReason.message.trim()}
+                    className={primaryBtnClass}
+                    onClick={() => {
+                      const updated = [...settings.removalReasons, { id: crypto.randomUUID(), ...newReason }]
+                      setNewReason({ title: '', message: '' })
+                      setShowAddReason(false)
+                      saveSettingsPatch({ removalReasons: updated }, 'Removal reason saved.')
+                    }}
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    className={btnClass}
+                    onClick={() => {
+                      setNewReason({ title: '', message: '' })
+                      setShowAddReason(false)
+                    }}
+                  >
+                    Cancel
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  disabled={busy || !newPostFlair.text.trim()}
-                  className={primaryBtnClass}
-                  onClick={() => {
-                    const updated = [...settings.postFlairs, { id: crypto.randomUUID(), ...newPostFlair }]
-                    setNewPostFlair({ text: '', color: '#ff4500' })
-                    saveSettingsPatch({ postFlairs: updated }, 'Post flair added.')
-                  }}
-                >
-                  Add Post Flair
-                </button>
-                <div className="flex flex-wrap gap-2 pt-1">
+              </div>
+            )}
+
+            {settings.removalReasons.length > 0 ? (
+              <ul className="space-y-2">
+                {settings.removalReasons.map((r) => (
+                  <li key={r.id} className="flex items-start justify-between gap-2 rounded-lg border border-border p-2.5 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{r.title}</p>
+                      <p className="mt-0.5 text-muted">{r.message}</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className={btnClass}
+                      onClick={() => saveSettingsPatch({ removalReasons: settings.removalReasons.filter((x) => x.id !== r.id) }, 'Removal reason deleted.')}
+                    >
+                      Delete
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted">No saved removal reasons yet.</p>
+            )}
+          </div>
+
+          {/* Card 4: Flairs */}
+          <div className={`${cardClass} space-y-4`}>
+            <h2 className="text-sm font-bold">Flairs</h2>
+
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold text-muted">Post Flairs</p>
+              {settings.postFlairs.length > 0 && (
+                <div className="flex flex-wrap gap-2">
                   {settings.postFlairs.map((f) => (
                     <span key={f.id} className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-semibold">
                       <span className="size-2.5 rounded-full" style={{ backgroundColor: f.color }} />
@@ -1381,39 +1525,41 @@ export default function ModDashboardPage() {
                     </span>
                   ))}
                 </div>
-              </div>
-
-              <div className={`${cardClass} space-y-3`}>
-                <h2 className="text-sm font-bold">User Flairs</h2>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="User flair (e.g. Verified Dev)"
-                    value={newUserFlair.text}
-                    onChange={(e) => setNewUserFlair({ ...newUserFlair, text: e.target.value })}
-                    className={inputClass}
-                  />
-                  <input
-                    type="color"
-                    aria-label="User flair color"
-                    value={newUserFlair.color}
-                    onChange={(e) => setNewUserFlair({ ...newUserFlair, color: e.target.value })}
-                    className="h-9 w-12 shrink-0 rounded border border-border"
-                  />
-                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="New post flair (e.g. Discussion)"
+                  value={newPostFlair.text}
+                  onChange={(e) => setNewPostFlair({ ...newPostFlair, text: e.target.value })}
+                  className={inputClass}
+                />
+                <input
+                  type="color"
+                  aria-label="Post flair color"
+                  value={newPostFlair.color}
+                  onChange={(e) => setNewPostFlair({ ...newPostFlair, color: e.target.value })}
+                  className="h-9 w-11 shrink-0 rounded border border-border"
+                />
                 <button
                   type="button"
-                  disabled={busy || !newUserFlair.text.trim()}
+                  disabled={busy || !newPostFlair.text.trim()}
                   className={primaryBtnClass}
                   onClick={() => {
-                    const updated = [...settings.userFlairs, { id: crypto.randomUUID(), ...newUserFlair }]
-                    setNewUserFlair({ text: '', color: '#2563eb' })
-                    saveSettingsPatch({ userFlairs: updated }, 'User flair added.')
+                    const updated = [...settings.postFlairs, { id: crypto.randomUUID(), ...newPostFlair }]
+                    setNewPostFlair({ text: '', color: '#ff4500' })
+                    saveSettingsPatch({ postFlairs: updated }, 'Post flair added.')
                   }}
                 >
-                  Add User Flair
+                  Add
                 </button>
-                <div className="flex flex-wrap gap-2 pt-1">
+              </div>
+            </div>
+
+            <div className="space-y-2.5 border-t border-border pt-4">
+              <p className="text-xs font-semibold text-muted">User Flairs</p>
+              {settings.userFlairs.length > 0 && (
+                <div className="flex flex-wrap gap-2">
                   {settings.userFlairs.map((f) => (
                     <span key={f.id} className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-semibold">
                       <span className="size-2.5 rounded-full" style={{ backgroundColor: f.color }} />
@@ -1429,89 +1575,37 @@ export default function ModDashboardPage() {
                     </span>
                   ))}
                 </div>
-              </div>
-            </div>
-          )}
-
-          {settingsTab === 'filters' && (
-            <div className={`${cardClass} space-y-4`}>
-              <h2 className="text-sm font-bold">Automated Keyword & Safety Filters</h2>
-              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-page p-3 text-xs font-medium">
+              )}
+              <div className="flex items-center gap-2">
                 <input
-                  type="checkbox"
-                  checked={settings.requirePostApproval !== false}
-                  onChange={(e) => setSettings({ ...settings, requirePostApproval: e.target.checked })}
-                />
-                Require moderator approval before non-moderator posts appear publicly
-              </label>
-              <div>
-                <label className="mb-1 block text-xs font-semibold">Banned Words (comma-separated)</label>
-                <textarea
-                  rows={3}
-                  value={bannedWordsText}
-                  onChange={(e) => setBannedWordsText(e.target.value)}
-                  placeholder="spamlink, scam, giveaway..."
+                  type="text"
+                  placeholder="New user flair (e.g. Verified Dev)"
+                  value={newUserFlair.text}
+                  onChange={(e) => setNewUserFlair({ ...newUserFlair, text: e.target.value })}
                   className={inputClass}
                 />
+                <input
+                  type="color"
+                  aria-label="User flair color"
+                  value={newUserFlair.color}
+                  onChange={(e) => setNewUserFlair({ ...newUserFlair, color: e.target.value })}
+                  className="h-9 w-11 shrink-0 rounded border border-border"
+                />
+                <button
+                  type="button"
+                  disabled={busy || !newUserFlair.text.trim()}
+                  className={primaryBtnClass}
+                  onClick={() => {
+                    const updated = [...settings.userFlairs, { id: crypto.randomUUID(), ...newUserFlair }]
+                    setNewUserFlair({ text: '', color: '#2563eb' })
+                    saveSettingsPatch({ userFlairs: updated }, 'User flair added.')
+                  }}
+                >
+                  Add
+                </button>
               </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold">Min Account Age (days)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={settings.safetyFilters.minAccountAgeDays ?? 0}
-                    onChange={(e) => setSettings({
-                      ...settings,
-                      safetyFilters: { ...settings.safetyFilters, minAccountAgeDays: Number(e.target.value) || 0 },
-                    })}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold">Min Karma</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={settings.safetyFilters.minKarma ?? 0}
-                    onChange={(e) => setSettings({
-                      ...settings,
-                      safetyFilters: { ...settings.safetyFilters, minKarma: Number(e.target.value) || 0 },
-                    })}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold">Auto Action</label>
-                  <select
-                    value={settings.safetyFilters.action || 'flag'}
-                    onChange={(e) => setSettings({
-                      ...settings,
-                      safetyFilters: { ...settings.safetyFilters, action: e.target.value },
-                    })}
-                    className={inputClass}
-                  >
-                    <option value="flag">Auto-Flag (Reported queue)</option>
-                    <option value="remove">Auto-Remove</option>
-                  </select>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={busy}
-                className={primaryBtnClass}
-                onClick={() => {
-                  const bannedWords = bannedWordsText.split(',').map((w) => w.trim()).filter(Boolean)
-                  saveSettingsPatch({
-                    requirePostApproval: settings.requirePostApproval !== false,
-                    safetyFilters: { ...settings.safetyFilters, bannedWords },
-                  }, 'Safety filters saved.')
-                }}
-              >
-                Save Safety Filters
-              </button>
             </div>
-          )}
+          </div>
         </div>
       )}
 

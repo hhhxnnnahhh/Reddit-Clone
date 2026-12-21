@@ -72,7 +72,16 @@ export default function PostCard({
           {post.community}
         </Link>}
 
-        {post.authorName && <span>u/{post.authorName}</span>}
+        {post.authorName && (
+          <span className="inline-flex items-center gap-1">
+            u/{post.authorName}
+            {post.isDistinguished && (
+              <span className="rounded bg-green-600/15 px-1.5 py-0.5 text-[10px] font-bold text-green-700 dark:text-green-400">
+                MOD
+              </span>
+            )}
+          </span>
+        )}
 
         {post.createdAt && <time dateTime={post.createdAt}>
           {new Date(post.createdAt).toLocaleDateString()}

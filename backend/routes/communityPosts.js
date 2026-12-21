@@ -135,6 +135,7 @@ router.get('/:name/posts', optionalAuth, async (req, res, next) => {
         isPinned: Boolean(post.isPinned),
         isNsfw: Boolean(post.isNsfw),
         isSpoiler: Boolean(post.isSpoiler),
+        isDistinguished: Boolean(post.isDistinguished),
         flair: post.flair || '',
         edited: Boolean(post.editedAt),
         reportCount: reportCountMap.get(post._id.toString()) || 0,
@@ -352,15 +353,21 @@ async function handleRemovePost(req, res, next) {
       return res.status(404).json({ message: 'Post not found in this community' });
     }
 
-    await ModLog.create({
-      communityId: req.community._id,
-      moderatorId: req.user._id,
-      action: 'remove_post',
-      targetType: 'post',
-      targetId: String(post._id),
-      targetLabel: post.title,
-      reason,
-    });
+    await Promise.all([
+      Report.updateMany(
+        { communityId: req.community._id, targetType: 'post', targetId: post._id, status: 'open' },
+        { $set: { status: 'resolved', resolvedBy: req.user._id, resolvedAt: new Date() } }
+      ),
+      ModLog.create({
+        communityId: req.community._id,
+        moderatorId: req.user._id,
+        action: 'remove_post',
+        targetType: 'post',
+        targetId: String(post._id),
+        targetLabel: post.title,
+        reason,
+      }),
+    ]);
 
     return res.json({ message: 'Post removed', post });
   } catch (err) {
@@ -452,17 +459,38 @@ async function handleRemoveComment(req, res, next) {
 
     const wasVisible = !comment.isRemoved && !comment.isDeleted;
     comment.isRemoved = true;
+    comment.status = 'removed';
     comment.removedBy = req.user._id;
     comment.removalReason = String(req.body?.reason || '').trim();
     comment.removedAt = new Date();
     await comment.save();
 
-    if (wasVisible && post.commentsCount > 0) {
-      await Post.updateOne(
-        { _id: post._id, commentsCount: { $gt: 0 } },
-        { $inc: { commentsCount: -1 } }
+    const sideEffects = [
+      Report.updateMany(
+        { communityId: req.community._id, targetType: 'comment', targetId: comment._id, status: 'open' },
+        { $set: { status: 'resolved', resolvedBy: req.user._id, resolvedAt: new Date() } }
+      ),
+      ModLog.create({
+        communityId: req.community._id,
+        moderatorId: req.user._id,
+        action: 'remove_comment',
+        targetType: 'comment',
+        targetId: String(comment._id),
+        targetLabel: (comment.content || '').slice(0, 60),
+        reason: comment.removalReason,
+      }),
+    ];
+
+    if (wasVisible && !comment.parentCommentId && post.commentsCount > 0) {
+      sideEffects.push(
+        Post.updateOne(
+          { _id: post._id, commentsCount: { $gt: 0 } },
+          { $inc: { commentsCount: -1 } }
+        )
       );
     }
+
+    await Promise.all(sideEffects);
 
     return res.json({ message: 'Comment removed', comment });
   } catch (err) {

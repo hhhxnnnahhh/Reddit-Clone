@@ -306,7 +306,7 @@ router.post('/queue/action', async (req, res, next) => {
         if (authorId) {
           await Membership.updateOne(
             { communityId, userId: authorId },
-            { $inc: { warningsCount: 1 }, $setOnInsert: { role: 'member' } },
+            { $inc: { warningsCount: 1 }, $setOnInsert: { role: 'member', isSubscribed: false } },
             { upsert: true }
           );
         }
@@ -367,6 +367,16 @@ router.patch('/posts/:postId/controls', async (req, res, next) => {
         changes.push(`${field}=${req.body[field]}`);
       }
     }
+    if (typeof req.body?.isDistinguished === 'boolean') {
+      const postAuthorId = String(post.authorId ?? post.author ?? '');
+      if (postAuthorId !== String(req.user._id)) {
+        return res.status(403).json({ message: 'You can only distinguish your own posts.' });
+      }
+      if (post.isDistinguished !== req.body.isDistinguished) {
+        post.isDistinguished = req.body.isDistinguished;
+        changes.push(`isDistinguished=${req.body.isDistinguished}`);
+      }
+    }
     if (typeof req.body?.flair === 'string' && post.flair !== req.body.flair.trim()) {
       post.flair = req.body.flair.trim().slice(0, 50);
       changes.push(`flair=${post.flair || 'none'}`);
@@ -390,36 +400,71 @@ router.patch('/posts/:postId/controls', async (req, res, next) => {
   }
 });
 
+// PATCH /api/communities/:name/mod/comments/:commentId/distinguish
+router.patch('/comments/:commentId/distinguish', async (req, res, next) => {
+  try {
+    const { commentId } = req.params;
+    if (!mongoose.isObjectIdOrHexString(commentId)) {
+      return res.status(400).json({ message: 'Invalid commentId.' });
+    }
+    const comment = await Comment.findById(commentId);
+    if (!comment || !(await belongsToCommunity('comment', comment, req.community._id))) {
+      return res.status(404).json({ message: 'Comment not found in this community.' });
+    }
+    if (String(comment.authorId) !== String(req.user._id)) {
+      return res.status(403).json({ message: 'You can only distinguish your own comments.' });
+    }
+
+    const nextValue = typeof req.body?.isDistinguished === 'boolean'
+      ? req.body.isDistinguished
+      : !comment.isDistinguished;
+    comment.isDistinguished = nextValue;
+    await comment.save();
+
+    await logAction({
+      communityId: req.community._id,
+      moderatorId: req.user._id,
+      action: nextValue ? 'distinguish_comment' : 'undistinguish_comment',
+      targetType: 'comment',
+      targetId: comment._id,
+      targetLabel: (comment.content || '').slice(0, 60),
+    });
+
+    res.json({ comment });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET /api/communities/:name/mod/users?q=...
-// Privacy-preserving: returns only moderation-relevant records (banned, muted, approved, moderators, warned, flaired)
-// rather than exposing the full subscriber list.
+// Returns all community members plus any non-member authors who posted or commented in this community.
 router.get('/users', async (req, res, next) => {
   try {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-    const [memberships, orderedMods] = await Promise.all([
-      Membership.find({
-        communityId: req.community._id,
-        $or: [
-          { isBanned: true },
-          { isMuted: true },
-          { isApprovedContributor: true },
-          { role: 'moderator' },
-          { warningsCount: { $gt: 0 } },
-          { userFlair: { $ne: '' } },
-        ],
-      })
+    const communityId = req.community._id;
+
+    const [memberships, orderedMods, communityPosts] = await Promise.all([
+      Membership.find({ communityId })
         .populate('userId', 'username displayName avatarUrl karma createdAt')
         .lean(),
       getOrderedModerators(req.community),
+      Post.find({ communityId }).select('_id authorId author').lean(),
     ]);
+
+    const communityPostIds = communityPosts.map((p) => p._id);
+    const commentAuthorIds = communityPostIds.length
+      ? await Comment.find({ postId: { $in: communityPostIds } }).distinct('authorId')
+      : [];
 
     const modRankById = new Map(orderedMods.map((m) => [m.id, m.rank]));
     const myRank = modRankById.has(String(req.user._id)) ? modRankById.get(String(req.user._id)) : -1;
+    const seenUserIds = new Set();
 
     const members = memberships
       .filter((m) => m.userId)
       .map((m) => {
         const uid = String(m.userId._id);
+        seenUserIds.add(uid);
         const modRank = modRankById.has(uid) ? modRankById.get(uid) : -1;
         return {
           userId: uid,
@@ -446,6 +491,53 @@ router.get('/users', async (req, res, next) => {
           warningsCount: m.warningsCount ?? 0,
         };
       });
+
+    // Include non-member users who posted or commented in this community
+    const extraAuthorIds = [
+      ...new Set(
+        [
+          ...communityPosts.map((p) => p.authorId ?? p.author),
+          ...commentAuthorIds,
+        ]
+          .filter(Boolean)
+          .map(String)
+          .filter((id) => mongoose.isObjectIdOrHexString(id) && !seenUserIds.has(id))
+      ),
+    ];
+
+    if (extraAuthorIds.length > 0) {
+      const extraUsers = await User.find({ _id: { $in: extraAuthorIds } })
+        .select('username displayName avatarUrl karma createdAt')
+        .lean();
+      for (const u of extraUsers) {
+        const uid = String(u._id);
+        const modRank = modRankById.has(uid) ? modRankById.get(uid) : -1;
+        members.push({
+          userId: uid,
+          username: u.username,
+          displayName: u.displayName || u.username,
+          avatarUrl: u.avatarUrl || null,
+          karma: u.karma ?? 0,
+          accountAgeDays: accountAgeDays(u.createdAt),
+          role: modRank >= 0 ? 'moderator' : 'member',
+          isModerator: modRank >= 0,
+          modRank,
+          isSelf: uid === String(req.user._id),
+          isSubscribed: false,
+          isApprovedContributor: false,
+          isBanned: false,
+          banType: null,
+          banExpiresAt: null,
+          banReason: '',
+          isMuted: false,
+          muteType: null,
+          muteExpiresAt: null,
+          muteReason: '',
+          userFlair: '',
+          warningsCount: 0,
+        });
+      }
+    }
 
     let searchResults = [];
     if (q) {
@@ -568,6 +660,18 @@ router.post('/users/:userId/action', async (req, res, next) => {
       }
     }
 
+    // Active moderators already have full posting permissions and cannot approve/unapprove themselves
+    if (['approve_contributor', 'remove_contributor'].includes(action)) {
+      if (String(userId) === String(req.user._id)) {
+        return res.status(400).json({ message: 'Moderators cannot approve or unapprove themselves.' });
+      }
+      if (await isCommunityModerator(userId, req.community)) {
+        return res.status(400).json({
+          message: 'Active moderators already have full posting permissions.',
+        });
+      }
+    }
+
     const update = {};
     if (action === 'ban_temp') {
       const banDays = Math.max(1, Math.min(365, Number(days) || 7));
@@ -636,7 +740,7 @@ router.post('/users/:userId/action', async (req, res, next) => {
 // GET & PATCH /api/communities/:name/mod/settings
 router.get('/settings', (req, res) => {
   res.json({
-    requirePostApproval: req.community.requirePostApproval !== false,
+    requirePostApproval: Boolean(req.community.requirePostApproval),
     rules: req.community.rules || [],
     removalReasons: req.community.removalReasons || [],
     postFlairs: req.community.postFlairs || [],
@@ -679,7 +783,7 @@ router.patch('/settings', async (req, res, next) => {
     }
 
     res.json({
-      requirePostApproval: updated.requirePostApproval !== false,
+      requirePostApproval: Boolean(updated.requirePostApproval),
       rules: updated.rules || [],
       removalReasons: updated.removalReasons || [],
       postFlairs: updated.postFlairs || [],

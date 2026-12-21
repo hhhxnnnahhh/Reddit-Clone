@@ -8,6 +8,7 @@ const commentSchema = new mongoose.Schema(
     content: { type: String, required: true, trim: true },
     isDeleted: { type: Boolean, default: false },
     isRemoved: { type: Boolean, default: false },
+    isDistinguished: { type: Boolean, default: false },
     status: { type: String, enum: ['active', 'removed', 'spam', 'approved'], default: 'active' },
     reportsIgnored: { type: Boolean, default: false },
     editedAt: { type: Date, default: null },

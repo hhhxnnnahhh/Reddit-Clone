@@ -12,7 +12,7 @@ const communitySchema = new mongoose.Schema({
   creatorResigned: { type: Boolean, default: false },
   topics: [{ type: String }],
   membersCount: { type: Number, default: 0 },
-  requirePostApproval: { type: Boolean, default: true },
+  requirePostApproval: { type: Boolean, default: false },
   rules: [
     {
       title: { type: String, required: true, trim: true },

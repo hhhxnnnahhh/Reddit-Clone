@@ -63,6 +63,18 @@ async function createReportAndNotify({ targetType, targetId, reporterId, reason,
     await Comment.updateOne({ _id: targetId }, { $set: { reportsIgnored: false } });
   }
 
+  const existingOpen = await Report.exists({
+    targetType,
+    targetId,
+    reporterId,
+    status: 'open',
+  });
+  if (existingOpen) {
+    const err = new Error('You have already reported this item.');
+    err.statusCode = 409;
+    throw err;
+  }
+
   const report = await Report.create({
     communityId,
     targetType,

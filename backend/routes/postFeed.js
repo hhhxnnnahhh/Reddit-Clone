@@ -85,6 +85,9 @@ function publicPost(post, author, community, userId, userVote = 0) {
     saved: hasPreference(post.savedBy),
     hidden: hasPreference(post.hiddenBy),
     status: post.status || (post.isRemoved ? 'removed' : 'active'),
+    isRemoved: Boolean(post.isRemoved),
+    removalReason: post.removalReason || '',
+    isDistinguished: Boolean(post.isDistinguished),
     isLocked: Boolean(post.isLocked),
     isPinned: Boolean(post.isPinned),
     isNsfw: Boolean(post.isNsfw),
@@ -301,7 +304,7 @@ router.post('/', requireAuth, async (req, res) => {
   const autoRemove = Boolean(filterReason && filters.action === 'remove');
   const autoFlag = Boolean(filterReason && filters.action !== 'remove');
   const isMod = await isCommunityModerator(req.user._id, selected);
-  const needsApproval = !isMod && selected.requirePostApproval !== false && !autoRemove;
+  const needsApproval = !isMod && Boolean(selected.requirePostApproval) && !autoRemove;
 
   const post = await Post.create({
     ...fields,
@@ -374,10 +377,11 @@ router.post('/:postId/poll', requireAuth, async (req, res) => {
 });
 
 router.get('/:postId', optionalAuth, async (req, res) => {
-  const post = await Post.findOne({ _id: req.params.postId, isRemoved: { $ne: true } }).select('+pollVotes').lean();
+  const post = await Post.findById(req.params.postId).select('+pollVotes').lean();
   if (!post) return res.status(404).json({ message: 'Post not found' });
 
-  if (post.status === 'pending') {
+  const isRestricted = Boolean(post.isRemoved || ['pending', 'removed', 'spam'].includes(post.status));
+  if (isRestricted) {
     const postAuthorId = String(post.authorId ?? post.author ?? '');
     const isAuthor = req.user && String(req.user._id) === postAuthorId;
     let isMod = false;
@@ -402,6 +406,14 @@ router.get('/:postId', optionalAuth, async (req, res) => {
 async function updateOwnedPost(req, res, fields) {
   const filter = { _id: req.params.postId, ...activePost };
   const owner = { $or: [{ authorId: req.user._id }, { authorId: { $exists: false }, author: req.user._id }] };
+  const owned = await Post.findOne({ ...filter, ...owner }).select('communityId community').lean();
+  if (owned) {
+    const commId = owned.communityId ?? owned.community;
+    const membership = commId ? await Membership.findOne({ communityId: commId, userId: req.user._id }).lean() : null;
+    if (membership?.isBanned && (!membership.banExpiresAt || new Date(membership.banExpiresAt) > new Date())) {
+      return res.status(403).json({ message: 'You are banned from editing posts in this community.' });
+    }
+  }
   const attachmentType = fields.linkUrl ? 'link' : fields.image || fields.imageAlt !== undefined ? 'image' : null;
   const post = await Post.findOneAndUpdate({
     ...filter, ...owner, ...(attachmentType && { type: attachmentType }),

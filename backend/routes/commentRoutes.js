@@ -20,12 +20,20 @@ router.get('/post/:postId', optionalAuth, async (req, res, next) => {
       return res.status(400).json({ message: 'Invalid postId' });
     }
 
-    const post = await Post.findOne({
-      _id: postId,
-      isRemoved: { $ne: true },
-    });
+    const post = await Post.findById(postId).lean();
 
     if (!post) {
+      return res.status(404).json({ message: 'Post not found' });
+    }
+
+    const community = req.user
+      ? await Community.findById(post.communityId ?? post.community).lean()
+      : null;
+    const isMod = req.user && community
+      ? await isCommunityModerator(req.user._id, community)
+      : false;
+    const isAuthor = req.user && String(post.authorId ?? post.author ?? '') === String(req.user._id);
+    if ((post.isRemoved || ['pending', 'removed', 'spam'].includes(post.status)) && !isAuthor && !isMod) {
       return res.status(404).json({ message: 'Post not found' });
     }
 
@@ -62,19 +70,13 @@ router.get('/post/:postId', optionalAuth, async (req, res, next) => {
       userVotes.map((vote) => [vote.commentId.toString(), vote.value])
     );
 
-    const community = req.user
-      ? await Community.findById(post.communityId ?? post.community).lean()
-      : null;
-    const isMod = req.user && community
-      ? await isCommunityModerator(req.user._id, community)
-      : false;
-
     res.json(
       comments.map((comment) => {
         if (comment.isRemoved && !isMod) {
           return {
             ...comment,
             authorId: null,
+            isDistinguished: false,
             content: '[removed by moderator]',
             score: scoreMap.get(comment._id.toString()) || 0,
             userVote: userVoteMap.get(comment._id.toString()) || 0,
@@ -82,6 +84,7 @@ router.get('/post/:postId', optionalAuth, async (req, res, next) => {
         }
         return {
           ...comment,
+          isDistinguished: Boolean(comment.isDistinguished),
           score: scoreMap.get(comment._id.toString()) || 0,
           userVote: userVoteMap.get(comment._id.toString()) || 0,
         };
@@ -296,6 +299,15 @@ router.patch('/:commentId', requireAuth, async (req, res, next) => {
       return res.status(403).json({
         message: 'Not authorized to edit this comment',
       });
+    }
+
+    const parentPost = await Post.findById(comment.postId).select('communityId community').lean();
+    if (parentPost) {
+      const commId = parentPost.communityId ?? parentPost.community;
+      const membership = commId ? await Membership.findOne({ communityId: commId, userId: req.user._id }).lean() : null;
+      if (membership?.isBanned && (!membership.banExpiresAt || new Date(membership.banExpiresAt) > new Date())) {
+        return res.status(403).json({ message: 'You are banned from editing comments in this community.' });
+      }
     }
 
     comment.content = content.trim();
