@@ -7,7 +7,6 @@ const morgan = require('morgan');
 const cookieParser = require('cookie-parser');
 const path = require('path');
 const http = require('http');
-const { Server } = require('socket.io');
 
 dotenv.config();
 
@@ -109,41 +108,8 @@ app.use((err, req, res, next) => {
   });
 });
 
-// HTTP server and Socket.IO
+// HTTP server (the chat page loads new messages every few seconds, so no sockets are needed)
 const server = http.createServer(app);
-
-const io = new Server(server, {
-  cors: {
-    origin: corsOrigin,
-    methods: ['GET', 'POST'],
-  },
-});
-
-const userSocketMap = {};
-
-io.on('connection', (socket) => {
-  socket.on('register', (userId) => {
-    if (!userSocketMap[userId]) {
-      userSocketMap[userId] = [];
-    }
-
-    if (!userSocketMap[userId].includes(socket.id)) {
-      userSocketMap[userId].push(socket.id);
-    }
-  });
-
-  socket.on('disconnect', () => {
-    for (const uid in userSocketMap) {
-      userSocketMap[uid] = userSocketMap[uid].filter(
-        (sid) => sid !== socket.id
-      );
-
-      if (userSocketMap[uid].length === 0) {
-        delete userSocketMap[uid];
-      }
-    }
-  });
-});
 
 connectDB()
   .then(() => {

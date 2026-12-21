@@ -122,10 +122,12 @@ export default function CommentThread({
   const childrenContainer =
     'ml-[13px] flex flex-col gap-4 border-l-2 border-border pl-4 transition-colors hover:border-primary'
 
-  if (comment.isDeleted) {
+  if (comment.isDeleted || comment.isRemoved) {
     return (
       <div className="flex flex-col gap-2 text-text">
-        <p className="text-sm italic text-muted">[deleted]</p>
+        <p className="text-sm italic text-muted">
+          {comment.isRemoved ? '[removed by moderator]' : '[deleted]'}
+        </p>
 
         {children.length > 0 && (
           <div className={childrenContainer}>

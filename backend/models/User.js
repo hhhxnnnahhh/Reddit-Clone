@@ -10,7 +10,7 @@ const adDraftSchema = new mongoose.Schema(
   { _id: false }
 );
 
-// Same fields as src/models/User.js, plus interests, so both files describe one "users" collection.
+// The one model for the "users" collection.
 const userSchema = new mongoose.Schema({
   username: { type: String, unique: true, required: true, trim: true },
   email: { type: String, unique: true, required: true, lowercase: true, trim: true },

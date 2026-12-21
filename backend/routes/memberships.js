@@ -8,6 +8,11 @@ const { communityResults, joinedCommunities } = require('../services/communitySe
 const router = express.Router();
 router.use(requireAuth);
 
+// A ban or mute counts until it expires (no end date means forever)
+function isActive(flag, expiresAt) {
+  return Boolean(flag) && (!expiresAt || new Date(expiresAt) > new Date());
+}
+
 async function updateMembership(req, res, join) {
   const { communityId } = req.body ?? {};
   if (!mongoose.isObjectIdOrHexString(communityId)) {
@@ -25,6 +30,11 @@ async function updateMembership(req, res, join) {
       if (err.code !== 11000) throw err;
     }
   } else {
+    // Leaving deletes the membership, and the ban or mute with it, so it is blocked while one is active
+    const membership = await Membership.findOne(filter).lean();
+    if (isActive(membership?.isBanned, membership?.banExpiresAt) || isActive(membership?.isMuted, membership?.muteExpiresAt)) {
+      return res.status(403).json({ message: 'You cannot leave this community while you are banned or muted in it.' });
+    }
     await Membership.deleteOne(filter);
   }
   const [community] = await communityResults({ _id: communityId }, req.user._id);

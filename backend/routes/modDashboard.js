@@ -27,6 +27,12 @@ function logAction({ communityId, moderatorId, action, targetType, targetId, tar
   });
 }
 
+// A moderator can only act on posts and comments of their own community
+async function belongsToCommunity(targetType, doc, communityId) {
+  const postId = targetType === 'post' ? doc._id : doc.postId;
+  return Boolean(await Post.exists({ _id: postId, communityId }));
+}
+
 function accountAgeDays(createdAt) {
   if (!createdAt) return 0;
   return Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 86400000));
@@ -254,7 +260,7 @@ router.post('/queue/action', async (req, res, next) => {
       }
       const Model = targetType === 'post' ? Post : Comment;
       const doc = await Model.findById(targetId);
-      if (!doc) continue;
+      if (!doc || !(await belongsToCommunity(targetType, doc, communityId))) continue;
 
       const label = targetType === 'post' ? doc.title : doc.content?.slice(0, 60);
       const authorId = doc.authorId ?? doc.author;

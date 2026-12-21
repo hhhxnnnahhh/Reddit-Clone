@@ -65,6 +65,8 @@ router.get('/post/:postId', optionalAuth, async (req, res, next) => {
     res.json(
       comments.map((comment) => ({
         ...comment,
+        // Text removed by a moderator is not sent to anyone
+        content: comment.isRemoved ? '[removed]' : comment.content,
         score: scoreMap.get(comment._id.toString()) || 0,
         userVote: userVoteMap.get(comment._id.toString()) || 0,
       }))

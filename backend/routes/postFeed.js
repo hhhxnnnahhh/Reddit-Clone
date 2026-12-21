@@ -160,9 +160,6 @@ function readPostFields(body, partial = false) {
   if (linkUrl !== undefined && (imageData !== undefined || imageAlt !== undefined)) {
     errors.type = 'Choose a link or an image.';
   }
-  if (linkUrl !== undefined && (imageData !== undefined || imageAlt !== undefined)) {
-    errors.type = 'Choose a link or an image.';
-  }
   if (!partial && ((linkUrl !== undefined && fields.type !== 'link') ||
       ((imageData !== undefined || imageAlt !== undefined) && fields.type !== 'image'))) {
     errors.type = 'The attachment must match the post type.';

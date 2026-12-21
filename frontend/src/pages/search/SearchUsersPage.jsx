@@ -35,7 +35,7 @@ function SearchUsersPage() {
         setUsers(
           Array.isArray(response.data) ? response.data : []
         );
-      } catch (err) {
+      } catch {
         if (!controller.signal.aborted) {
           setUsers([]);
           setError('User search is currently unavailable.');

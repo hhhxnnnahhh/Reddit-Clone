@@ -12,10 +12,7 @@ import AISummary from "../features/posts/AISummary";
 import PostActions from "../features/posts/PostActions";
 import PostExtras from "../features/posts/PostExtras";
 
-import {
-  communityPath,
-  postAccountId,
-} from "../services/postStore";
+import { communityPath } from "../services/postStore";
 
 // Converts a timestamp into a readable relative time
 function timeAgo(dateString) {
@@ -40,7 +37,6 @@ function timeAgo(dateString) {
 
 export default function PostDetailPage({
   postId,
-  currentUser = null,
   onBack,
 }) {
   const navigate = useNavigate();
@@ -51,7 +47,6 @@ export default function PostDetailPage({
     user,
     account,
     posts,
-    communities,
     comments,
   } = usePosts();
 

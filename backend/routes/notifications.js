@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const { Post } = require('../models/Post');
 const { Vote } = require('../models/Vote');
 const { Comment } = require('../models/Comment');
@@ -143,8 +144,8 @@ router.post('/read-all', async (req, res, next) => {
 router.post('/:id/read', async (req, res, next) => {
   try {
     const { id } = req.params;
-    if (id.startsWith('mod-')) {
-      const dbId = id.slice(4);
+    const dbId = id.slice(4);
+    if (id.startsWith('mod-') && mongoose.isObjectIdOrHexString(dbId)) {
       await Notification.updateOne({ _id: dbId, recipientId: req.user._id }, { $set: { read: true } });
     }
     if (!req.user.readNotificationIds.includes(id)) {

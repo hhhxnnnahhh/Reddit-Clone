@@ -1,5 +1,7 @@
 # API Contract
 
+**Full documentation of all 85 endpoints:** [API.md](API.md) and the Postman collection [postman/Reddit-Clone-API.postman_collection.json](postman/Reddit-Clone-API.postman_collection.json) (Postman -> Import).
+
 Base URL: `/api` (set by `VITE_API_URL`). Every endpoint below is served by the real backend and stored in MongoDB.
 
 Authenticated requests send `Authorization: Bearer <token>`.
