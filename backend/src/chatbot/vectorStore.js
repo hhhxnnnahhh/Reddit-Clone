@@ -9,19 +9,22 @@ const client = new ChromaClient({
 
 const COLLECTION_NAME = process.env.CHROMA_COLLECTION || "reddit_posts";
 
-// Get the existing collection or create it if it doesn't exist
+// Get the existing collection or create it
 async function getCollection() {
   return await client.getOrCreateCollection({
     name: COLLECTION_NAME,
   });
 }
 
-// Store (or update) a Reddit post in ChromaDB
+// Store or update a Reddit post
 async function addPost(post) {
   const collection = await getCollection();
 
   const textToEmbed = `${post.title}. ${post.content || ""}`;
-  const embedding = await generateEmbedding(textToEmbed);
+  const embedding = await generateEmbedding(
+    textToEmbed,
+    "RETRIEVAL_DOCUMENT"
+  );
 
   await collection.upsert({
     ids: [String(post.id)],
@@ -42,7 +45,7 @@ async function removePost(id) {
   await collection.delete({ ids: [String(id)] });
 }
 
-// Get the ids of every post stored in ChromaDB
+// Get all indexed post IDs
 async function getIndexedIds() {
   const collection = await getCollection();
   const result = await collection.get({ include: [] });
@@ -53,7 +56,10 @@ async function getIndexedIds() {
 async function searchPosts(question, limit = 6) {
   const collection = await getCollection();
 
-  const queryEmbedding = await generateEmbedding(question);
+  const queryEmbedding = await generateEmbedding(
+    question,
+    "RETRIEVAL_QUERY"
+  );
 
   return await collection.query({
     queryEmbeddings: [queryEmbedding],
